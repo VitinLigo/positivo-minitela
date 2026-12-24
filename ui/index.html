@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Positivo Minitela by @VitinLigo_</title>
+<style>
+@font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:Nomes;src:url(geist-mono.woff2) format("woff2");font-weight:600}
+:root{color-scheme:light dark;--fundo:#f2f2f7;--cartao:#fff;--texto:#1c1c1e;--fraco:#6c6c70;--linha:#3c3c4322;--campo:#7878801f;--azul:#0071e3;--verde:#34c759;--botao:#fff}
+@media(prefers-color-scheme:dark){:root{--fundo:#000;--cartao:#1c1c1e;--texto:#f5f5f7;--fraco:#98989d;--linha:#54545866;--campo:#7676803d;--azul:#0a84ff;--verde:#30d158;--botao:#636366}}
+*{box-sizing:border-box;margin:0}
+body{font:400 14px/1.4 Inter,"Segoe UI",sans-serif;background:var(--fundo);color:var(--texto);height:100vh;display:grid;grid-template-columns:340px 1fr;overflow:hidden;-webkit-user-select:none;user-select:none}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--azul) 55%,transparent);outline-offset:2px}
+.lado{padding:32px 24px;display:flex;flex-direction:column;align-items:center;gap:20px;border-right:1px solid var(--linha)}
+.tela{background:#000;border-radius:38px;padding:10px;box-shadow:0 0 0 1px #3a3a3c,0 18px 40px #0004}
+canvas{display:block;width:264px;height:264px;border-radius:30px}
+.troca{display:flex;align-items:center;gap:8px;width:100%;justify-content:space-between}
+.troca b{font-weight:600;font-size:17px}
+.troca button{width:36px;height:36px;border-radius:50%;background:var(--campo);display:grid;place-items:center}
+.troca svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.situacao{margin-top:auto;display:flex;gap:10px;align-items:flex-start;color:var(--fraco);font-size:13px;width:100%}
+.situacao i{flex:none;width:9px;height:9px;border-radius:50%;margin-top:5px;background:var(--fraco)}
+.situacao.ok i{background:var(--verde)}
+.situacao.mal i{background:#ff9f0a}
+.preparo{margin-bottom:28px}
+.preparo+h2{margin-top:0}
+.preparo b{font-weight:600}
+[hidden]{display:none!important}
+.pontas{display:flex;align-items:center;gap:10px;color:var(--fraco);font-size:12.5px}
+.pontas input{width:150px}
+main{overflow-y:auto;padding:28px 28px 40px;scrollbar-width:thin}
+h2{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:28px 4px 10px}
+h2:first-child{margin-top:0}
+.grupo{background:var(--cartao);border-radius:14px;overflow:hidden}
+.linha{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:48px;padding:10px 16px;position:relative}
+.linha+.linha::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--linha)}
+.linha small{display:block;color:var(--fraco);font-size:12.5px}
+.linha.fora{opacity:.4;pointer-events:none}
+.chave{appearance:none;flex:none;width:44px;height:26px;border-radius:13px;background:var(--campo);position:relative;cursor:pointer;transition:background .2s}
+.chave::after{content:"";position:absolute;inset:2px auto 2px 2px;width:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0005;transition:transform .2s}
+.chave:checked{background:var(--verde)}
+.chave:checked::after{transform:translateX(18px)}
+input[type=range]{width:220px;accent-color:var(--azul)}
+.valor{display:flex;align-items:center;gap:12px}
+.valor output{width:46px;text-align:right;color:var(--fraco);font-variant-numeric:tabular-nums}
+.campo{background:var(--campo);border:0;border-radius:8px;padding:7px 11px;width:220px;-webkit-user-select:text;user-select:text}
+.botao{background:var(--campo);border-radius:8px;padding:7px 14px;font-weight:500;white-space:nowrap}
+.botao.forte{background:var(--azul);color:#fff}
+.botao:disabled{opacity:.4;cursor:default}
+dialog{margin:auto;border:0;border-radius:18px;padding:24px;width:380px;background:var(--cartao);color:var(--texto);box-shadow:0 24px 80px #0008}
+dialog::backdrop{background:#0007}
+dialog h3{font-size:17px;margin-bottom:8px}
+dialog p{color:var(--fraco);margin-bottom:20px}
+#conecta{width:460px}
+dialog ol{padding-left:20px;margin-bottom:16px;display:grid;gap:14px}
+.elo{color:var(--azul);text-decoration:underline;padding:0}
+.copia{display:flex;gap:8px;align-items:center;margin-top:8px}
+.copia code{flex:1;background:var(--campo);border-radius:8px;padding:8px 11px;font:12.5px Nomes,monospace;-webkit-user-select:text;user-select:text}
+#spId{width:100%;margin-top:8px}
+#spErro{color:#ff453a}
+#spErro:empty{display:none}
+dialog div{display:flex;gap:10px;justify-content:flex-end}
+@media(max-width:760px){body{grid-template-columns:1fr;height:auto;overflow:auto}.lado{border:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<section class="lado">
+  <div class="tela"><canvas id="tela" width="528" height="528" aria-label="Prévia da minitela"></canvas></div>
+  <div class="troca">
+    <button id="volta" aria-label="Tela anterior"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></button>
+    <b id="nome"></b>
+    <button id="vai" aria-label="Próxima tela"><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button>
+  </div>
+  <div class="situacao" id="situacao"><i></i><span role="status"></span></div>
+</section>
+<main>
+  <div class="grupo preparo" id="nova" hidden>
+    <div class="linha"><span><b id="novaNome"></b><small id="novaTxt"></small></span><span class="valor"><button class="botao" id="novaDepois">Depois</button><button class="botao forte" id="novaVai">Atualizar</button></span></div>
+  </div>
+  <div class="grupo preparo" id="preparo" hidden>
+    <div class="linha"><span><b id="preparoNome"></b><small id="preparoTxt"></small></span><button class="botao forte" id="gravar">Gravar</button></div>
+  </div>
+  <h2>Telas</h2>
+  <div class="grupo" id="telas"></div>
+  <h2>Exibição</h2>
+  <div class="grupo">
+    <label class="linha">Brilho<span class="valor"><input type="range" min="5" max="100" step="5" data-c="brilho"><output></output></span></label>
+    <label class="linha">Trocar de tela sozinho<input type="checkbox" class="chave" data-c="rodizio"></label>
+    <label class="linha" data-se="rodizio">Tempo em cada tela<span class="valor"><input type="range" min="5" max="120" step="5" data-c="segundos_por_pagina" data-un=" s"><output></output></span></label>
+  </div>
+  <h2>Música</h2>
+  <div class="grupo">
+    <label class="linha"><span>Capa desfocada no fundo<small>Usa a capa da música ou do vídeo que está tocando</small></span><input type="checkbox" class="chave" data-c="capa_no_fundo"></label>
+    <label class="linha" data-se="capa_no_fundo">Desfoque<span class="pontas">Pouco<input type="range" min="0" max="100" step="5" data-c="desfoque_da_capa">Muito</span></label>
+    <label class="linha" data-se="capa_no_fundo">Claridade<span class="pontas">Escura<input type="range" min="30" max="100" step="5" data-c="brilho_da_capa">Clara</span></label>
+    <div class="linha"><span>Próximas músicas do Spotify<small id="spTxt"></small></span><button class="botao" id="sp"></button></div>
+  </div>
+  <h2>Clima</h2>
+  <div class="grupo">
+    <label class="linha">Mostrar a previsão<input type="checkbox" class="chave" data-c="clima"></label>
+    <label class="linha" data-se="clima"><span>Cidade<small id="cidadeAgora"></small></span><input class="campo" data-c="cidade" maxlength="60" placeholder="Igual à do app oficial" spellcheck="false"></label>
+  </div>
+  <h2>Computador</h2>
+  <div class="grupo">
+    <label class="linha">Abrir junto com o Windows<input type="checkbox" class="chave" id="inicio"></label>
+    <label class="linha"><span>Pausar<small>Libera a minitela para outro programa</small></span><input type="checkbox" class="chave" id="pausa"></label>
+    <div class="linha">Registro e configuração<button class="botao" id="pasta">Abrir pasta</button></div>
+  </div>
+  <h2>Sobre</h2>
+  <div class="grupo">
+    <div class="linha"><span>Versão <span id="versao"></span><small id="versaoTxt" role="status"></small></span><button class="botao" id="procurar">Procurar atualização</button></div>
+    <div class="linha"><span>Criado por @VitinLigo_<small>App não oficial, sem vínculo com a Positivo</small></span><span class="valor"><button class="botao" id="tiktok">TikTok</button><button class="botao" id="github">GitHub</button></span></div>
+  </div>
+</main>
+<dialog id="pergunta"><h3></h3><p>Leva cerca de 20 segundos. Deixe o notebook na tomada e não desligue: se a gravação for interrompida, a minitela pode travar.</p><div><button class="botao" value="nao">Cancelar</button><button class="botao forte" value="sim">Gravar</button></div></dialog>
+<dialog id="conecta"><h3>Fila também no modo aleatório</h3>
+  <p>Opcional. Sem isto, as próximas músicas já aparecem quando o modo aleatório está desligado. No aleatório, o Spotify só mostra a ordem para quem cria um cadastro de desenvolvedor com conta Premium.</p>
+  <ol>
+    <li>Abra o <button class="elo" id="spSite">site de desenvolvedores do Spotify</button>, entre na sua conta e crie um app com qualquer nome.</li>
+    <li>Em Redirect URI, cole este endereço, marque Web API e salve.<span class="copia"><code id="spVolta"></code><button class="botao" id="spCopia">Copiar</button></span></li>
+    <li>Nas configurações do app, copie o Client ID e cole aqui.<input class="campo" id="spId" aria-label="Client ID" maxlength="40" spellcheck="false" autocomplete="off"></li>
+  </ol>
+  <p id="spErro" role="alert"></p>
+  <div><button class="botao" id="spFecha">Cancelar</button><button class="botao forte" id="spVai">Conectar</button></div></dialog>
+<script>
+const $=s=>document.querySelector(s),chave=new URLSearchParams(location.search).get('k')||''
+const api=(c,b)=>fetch('api/'+c,{method:b?'POST':'GET',headers:{'X-Chave':chave},body:b&&JSON.stringify(b)}).then(async r=>{if(!r.ok)throw Error(await r.text());return r.json()})
+let E=null,mexendo=0
+const muda=async b=>{mexendo=Date.now();try{recebe(await api('config',b))}catch(e){aviso(e)}}
+const acao=async(a,v)=>{try{recebe(await api('acao',{acao:a,valor:v}))}catch(e){aviso(e)}}
+const aviso=()=>{const s=$('#situacao');s.className='situacao mal';s.lastElementChild.textContent='O programa não está respondendo. Abra o Positivo Minitela de novo.'}
+
+document.querySelectorAll('[data-c]').forEach(i=>{
+  const c=i.dataset.c,o=i.parentElement.querySelector('output')
+  const le=()=>i.type=='checkbox'?i.checked:i.type=='range'?+i.value:i.value.trim()
+  if(o)i.addEventListener('input',()=>{mexendo=Date.now();o.textContent=i.value+(i.dataset.un||'%')})
+  i.addEventListener('change',()=>muda({[c]:le()}))
+})
+$('#inicio').onchange=()=>acao('inicio');$('#pausa').onchange=()=>acao('pausa');$('#pasta').onclick=()=>acao('pasta')
+$('#volta').onclick=()=>acao('volta');$('#vai').onclick=()=>acao('vai')
+const pergunta=(t,a)=>{const d=$('#pergunta');d.querySelector('h3').textContent=t;d.showModal();d.onclick=e=>{const v=e.target.value;if(!v&&e.target!=d)return;d.close();if(v=='sim')acao(a)}}
+for(const[b,a]of[['tiktok','tiktok'],['github','github'],['procurar','procurar'],['novaDepois','depois'],['novaVai','atualizar']])$('#'+b).onclick=()=>acao(a)
+$('#gravar').onclick=()=>pergunta('Gravar o visual na minitela?','gravar')
+$('#sp').onclick=()=>{if(E.spotify.ligado)return acao('spotify-sair');$('#spErro').textContent='';$('#spId').value=E.spotify.id;$('#spVolta').textContent=E.spotify.volta;$('#conecta').showModal()}
+$('#spSite').onclick=()=>acao('spotify-site');$('#spFecha').onclick=()=>$('#conecta').close()
+$('#spCopia').onclick=async()=>{const s=getSelection();s.selectAllChildren($('#spVolta'));try{await navigator.clipboard.writeText(E.spotify.volta)}catch{document.execCommand('copy')}$('#spCopia').textContent='Copiado'}
+$('#spVai').onclick=async()=>{try{recebe(await api('acao',{acao:'spotify',valor:$('#spId').value}));$('#conecta').close()}catch(e){$('#spErro').textContent=e.message}}
+
+function recebe(n){
+  E=n;const c=n.config
+  $('#nome').textContent=n.paginas[n.pagina-1]
+  const s=$('#situacao');s.className='situacao '+(n.conectado?'ok':'mal');s.lastElementChild.textContent=n.situacao
+  if(Date.now()-mexendo>1200||!recebe.ja)document.querySelectorAll('[data-c]').forEach(i=>{
+    if(i==document.activeElement&&i.className=='campo')return
+    const v=c[i.dataset.c];i.type=='checkbox'?i.checked=v:i.value=v
+    const o=i.parentElement.querySelector('output');if(o)o.textContent=v+(i.dataset.un||'%')
+  })
+  document.querySelectorAll('[data-se]').forEach(l=>{const f=!c[l.dataset.se];l.classList.toggle('fora',f);l.querySelector('input').disabled=f})
+  $('#inicio').checked=n.inicio;$('#pausa').checked=n.pausado
+  $('#cidadeAgora').textContent=n.previsao?'Mostrando '+n.previsao.Cidade:c.clima?'Ainda sem previsão':''
+  $('#preparo').hidden=n.atual;$('#gravar').disabled=n.gravando
+  $('#preparoNome').textContent=n.tema=='fabrica'?'Falta preparar a minitela':'Há um visual novo para a minitela'
+  $('#preparoTxt').textContent=n.gravando?n.situacao:n.tema=='fabrica'?'Grava as telas deste app nela. É só desta vez.':'Traz as telas novas desta versão.'
+  const q=n.spotify;$('#sp').textContent=q.ligado?'Desconectar':'Opções';$('#spTxt').textContent=q.esperando?'Autorize na página que abriu no navegador':q.aviso||'Aparecem sozinhas ao lado da música'
+  const w=n.versao;$('#versao').textContent=w.atual;$('#versaoTxt').textContent=w.nova?'':w.situacao
+  $('#nova').hidden=!w.nova;$('#novaNome').textContent='Versão '+w.nova+' disponível';$('#novaTxt').textContent=w.situacao||'O app fecha e abre de novo sozinho.'
+  $('#novaVai').disabled=$('#novaDepois').disabled=w.baixando
+  const g=$('#telas')
+  if(g.dataset.p!=n.paginas.join()){g.dataset.p=n.paginas.join();g.replaceChildren(...n.paginas.map((p,i)=>{
+    const l=document.createElement('label');l.className='linha';l.append(p);const k=Object.assign(document.createElement('input'),{type:'checkbox',className:'chave'})
+    k.onchange=()=>muda({paginas_do_rodizio:[...g.querySelectorAll('input')].flatMap((x,j)=>x.checked?[j+1]:[])});l.append(k);return l}))}
+  if(Date.now()-mexendo>1200||!recebe.ja)g.querySelectorAll('input').forEach((k,i)=>{k.checked=c.paginas_do_rodizio.includes(i+1);k.disabled=k.checked&&c.paginas_do_rodizio.length==1})
+  recebe.ja=1
+}
+
+// ---- prévia: as mesmas posições do visual gravado
+const cv=$('#tela'),x=cv.getContext('2d'),fundo=new OffscreenCanvas(60,60)
+const alt=Array(16).fill(0),dois=n=>String(n).padStart(2,'0')
+const t=(s,X,Y,tam,cor,al='left',peso=600,f='Inter')=>{x.font=`${peso} ${tam}px ${f}`;x.textAlign=al;x.fillStyle=cor;x.fillText(s,X,Y)}
+const barra=(X,Y,L,A,v,c1,c2,tr='#2c2c2e')=>{x.fillStyle=tr;x.beginPath();x.roundRect(X,Y,L,A,A/2);x.fill();if(v>0){const g=x.createLinearGradient(X,0,X+L,0);g.addColorStop(0,c1);g.addColorStop(1,c2);x.fillStyle=g;x.beginPath();x.roundRect(X,Y,Math.max(A,L*v),A,A/2);x.fill()}}
+const arco=(X,Y,v,c1,c2)=>{x.lineWidth=10;x.lineCap='round';const a=Math.PI*.75;x.strokeStyle='#2c2c2e';x.beginPath();x.arc(X,Y,42,a,a+Math.PI*1.5);x.stroke();if(v>0){const g=x.createLinearGradient(X-42,0,X+42,0);g.addColorStop(0,c1);g.addColorStop(1,c2);x.strokeStyle=g;x.beginPath();x.arc(X,Y,42,a,a+Math.PI*1.5*v);x.stroke()}}
+const bola=(X,Y,r,c)=>{x.fillStyle=c;x.beginPath();x.arc(X,Y,r,0,7);x.fill()}
+function icone(k,X,Y,L){
+  x.save();x.translate(X,Y);x.scale(L/100,L/100)
+  const sol=(a,b,r)=>{x.strokeStyle='#ffd60a';x.lineWidth=6;x.lineCap='butt';for(let i=0;i<8;i++){const z=i*Math.PI/4;x.beginPath();x.moveTo(a+Math.cos(z)*(r+7),b+Math.sin(z)*(r+7));x.lineTo(a+Math.cos(z)*(r+16),b+Math.sin(z)*(r+16));x.stroke()}bola(a,b,r,'#ffd60a')}
+  const lua=(a,b,r)=>{x.font=`${r*2.4}px sans-serif`;x.beginPath();x.fillStyle='#e2dcff';x.arc(a,b,r,-.3,3.6);x.arc(a+r*.45,b-r*.35,r*.85,2.9,.3,true);x.fill()}
+  const nuvem=d=>{x.fillStyle='#f0f3fa';x.beginPath();for(const[a,b,r]of[[32,68,18],[50,52,20],[72,66,20]]){x.moveTo(a+r,b+d);x.arc(a,b+d,r,0,7)}x.rect(32,60+d,40,26);x.fill()}
+  if(k==0)sol(50,50,24);if(k==1){sol(64,34,17);nuvem(0)}if(k==2)nuvem(-6);if(k==4)lua(50,50,32);if(k==5){lua(62,34,24);nuvem(0)}
+  if(k==3){nuvem(-20);x.strokeStyle='#64d2ff';x.lineWidth=6;for(const a of[30,50,70]){x.beginPath();x.moveTo(a,74);x.lineTo(a-7,92);x.stroke()}}
+  if(k==6){nuvem(-20);for(const[a,b]of[[28,80],[50,88],[72,80]])bola(a,b,5,'#fff')}
+  x.restore()
+}
+function capa(m){
+  const f=fundo.getContext('2d'),d=f.createImageData(60,60),c=m.map(v=>[1,3,5].map(i=>parseInt(v.slice(i,i+2),16))),N=Math.sqrt(m.length)
+  for(let j=0;j<60;j++)for(let i=0;i<60;i++){const u=i/59*(N-1),v=j/59*(N-1),a=Math.min(N-2,u|0),b=Math.min(N-2,v|0),p=u-a,q=v-b
+    for(let k=0;k<3;k++)d.data[(j*60+i)*4+k]=(c[b*N+a][k]*(1-p)+c[b*N+a+1][k]*p)*(1-q)+(c[b*N+a+N][k]*(1-p)+c[b*N+a+N+1][k]*p)*q
+    d.data[(j*60+i)*4+3]=255}
+  f.putImageData(d,0,0);x.drawImage(fundo,0,0,240,240)
+}
+function desenha(){
+  requestAnimationFrame(desenha);if(!E)return
+  const e=E.estado,h=new Date(),hora=dois(h.getDate())+'/'+dois(h.getMonth()+1)+'  '+dois(h.getHours())+':'+dois(h.getMinutes()),pc=v=>v<0?'--':Math.min(v,100)+'%',P=E.previsao?.Dias
+  x.setTransform(2.2,0,0,2.2,0,0);x.fillStyle='#000';x.fillRect(0,0,240,240)
+  const dia=(d,l)=>{const z=new Date(d.Data);return['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][z.getDay()]+' '+dois(z.getDate())},agora=E.previsao?.Agora+'°'
+  if(E.tema=='fabrica'){t('Visual de fábrica',120,116,16,'#fff','center');t(E.paginas[E.pagina-1],120,138,13,'#98989d','center',500);return}
+  if(E.pagina==1){
+    t('Sistema',14,28,18,'#fff','left',700);t(hora,230,28,16,'#98989d','right',500)
+    arco(64,92,Math.max(0,e.CPU)/100,'#ff375f','#ff7896');arco(176,92,Math.max(0,e.GPU)/100,'#0a84ff','#64d2ff')
+    if(e.TempCPU>0)t(e.TempCPU+'°',65,77,14,'#98989d','center',500);if(e.TempGPU>0)t(e.TempGPU+'°',177,77,14,'#98989d','center',500)
+    t(pc(e.CPU),64,104,23,'#fff','center');t(pc(e.GPU),176,104,23,'#fff','center');t('CPU',64,139,14,'#ff375f','center',700);t('GPU',176,139,14,'#64d2ff','center',700)
+    t('Memória',14,167,14,'#98989d','left',500);t(pc(e.RAM),226,167,14,'#fff','right');barra(14,176,212,10,Math.max(0,e.RAM)/100,'#ff9f0a','#ffd60a')
+    t('Bateria',14,209,14,'#98989d','left',500);t(pc(e.Bateria),226,209,14,'#fff','right');barra(14,218,212,10,Math.max(0,e.Bateria)/100,'#30d158','#78e68c')
+  }else if(E.pagina==2){
+    capa(E.malha);t('Música',14,28,18,'#fff','left',700);t(hora,230,28,16,'#e1e1e6','right',500)
+    const m=E.musica,F=E.fila,Y=F?68:76;bola(36,Y,22,'#ffffff38');x.fillStyle='#fff'
+    if(m.p){x.beginPath();x.roundRect(28.5,Y-9,5.5,18,1.5);x.roundRect(38,Y-9,5.5,18,1.5);x.fill()}else{x.beginPath();x.moveTo(31,Y-9);x.lineTo(31,Y+9);x.lineTo(46,Y);x.fill()}
+    for(let i=0;i<16;i++)alt[i]+=((m.p?E.barras[i]:0)-alt[i])*.3
+    x.fillStyle=E.cor;for(let i=0;i<(F?8:16);i++){const H=6+54*alt[F?i*2:i]/12;x.beginPath();x.roundRect(F?66+i*8:70+i*10,Y-H/2,6,H,3);x.fill()}
+    if(F){
+      E.nome.forEach((s,i)=>t(s,14,123+21*i,16,'#fff','left',600,'Nomes'));t(E.autor,14,189,14,'#e1e1e6','left',600,'Nomes')
+      x.fillStyle='#ffffff3c';x.fillRect(134,48,1,172);t('A seguir',142,58,13,'#e1e1e6','left',700)
+      F.forEach((s,i)=>t(s,142,76+54*(i/3|0)+15*(i%3),12.3,i%3<2?'#fff':'#bebec6','left',600,'Nomes'))
+    }else{t(E.linhas[0],120,138,20,'#fff','center',600,'Nomes');t(E.linhas[1],120,164,20,'#fff','center',600,'Nomes');t(E.linhas[2],120,192,14,'#e1e1e6','center',600,'Nomes')}
+    barra(14,214,F?114:212,6,m.d?Math.min(1,m.s/m.d):0,'#fff','#fff','#ffffff46')
+  }else if(E.pagina==3){
+    t(['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][h.getDay()]+', '+h.getDate()+' '+['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][h.getMonth()],120,44,20,'#ff375f','center',600,'Nomes')
+    const s=dois(h.getHours())+dois(h.getMinutes());[33,84,156,207].forEach((X,i)=>t(s[i],X,141,80,'#fff','center'));bola(120,100.5,4.5,'#fff');bola(120,126.5,4.5,'#fff')
+    x.fillStyle='#1c1c1e';x.beginPath();x.roundRect(14,184,212,44,22);x.fill();if(P){icone(E.previsao.Icone,62,188,36);t(agora,146,214,23,'#fff','center')}
+  }else if(E.pagina==4){
+    const g=x.createLinearGradient(0,0,0,240);g.addColorStop(0,'#2662b2');g.addColorStop(1,'#0c2254');x.fillStyle=g;x.fillRect(0,0,240,240)
+    t('Clima',14,28,18,'#fff','left',700);t(hora,230,28,16,'#c4d8f5','right',500)
+    for(const X of[14,125]){x.fillStyle='#ffffff22';x.beginPath();x.roundRect(X,140,101,90,18);x.fill()}
+    if(P){icone(E.previsao.Icone,14,42,88);t(E.previsao.Cidade.slice(0,16),170,63,14,'#c4d8f5','center',600,'Nomes');t(agora,172,118,50,'#fff','center');[14,125].forEach((X,i)=>{const d=P[i+1];icone(d.Icone,X+26,142,48);t(dia(d),X+50,202,14,'#c4d8f5','center',600,'Nomes');t(d.Max+'°',X+50,221,14,'#fff','center')})}
+  }else t(E.paginas[E.pagina-1],120,124,18,'#98989d','center')
+}
+document.fonts.load('600 20px Nomes');document.fonts.load('600 20px Inter')
+const laco=async()=>{try{recebe(await api('estado'))}catch(e){aviso(e)}setTimeout(laco,document.hidden?1500:E&&E.pagina==2&&E.musica.p?120:700)}
+laco();desenha()
+</script>
+</html>
