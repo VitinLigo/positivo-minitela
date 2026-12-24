@@ -28,7 +28,7 @@ func TestEnviaProprio(t *testing.T) {
 	d := time.Date(2026, 12, 24, 17, 42, 0, 0, time.Local)
 	e := Estado{CPU: 101, GPU: -1, RAM: 88, Bateria: 30, Musica: Musica{Titulo: "Uma música com nome bem comprido demais", Tocando: true, Pos: 500, Dur: 200}, Fila: []Faixa{{"Curta", "Alguém"}, {"Uma outra canção", "Alguém"}},
 		Previsao: &Previsao{Cidade: "São José do Rio Preto", Agora: 26, Dias: []Dia{{d, 20, 30, 0}, {d, 20, 30, 3}, {d, 20, 30, 7}}}}
-	if err := enviaProprio(tela, e, func() Config { c := padrao(); c.Tema = temaAtual; return c }(), 2, d); err != nil {
+	if err := enviaProprio(tela, e, func() Config { c := padrao(); c.Tema = "proprio4"; return c }(), 2, d); err != nil {
 		t.Fatal(err)
 	}
 	for _, r := range []uint16{2, 1080, 1081, 1108, 1109, 1200, 1216, 1280, 1300, 1308, 1310, 1313, 2012, 2013, 1082, 2014, 2015, 2016, 2017, 2018, 1100, 1102, 1103, 1104, 2003, 2027, 1110, 2032} {
@@ -75,12 +75,12 @@ func TestLinhas(t *testing.T) {
 func TestTrocaTema(t *testing.T) {
 	c := padrao()
 	c.trocaTema(temaAtual)
-	if c.Pagina != 1 || len(c.RodizioPags) != 4 {
+	if c.Pagina != 1 || len(c.RodizioPags) != 7 {
 		t.Error(c)
 	}
 	c.Tema, c.Pagina, c.RodizioPags = "proprio3", 4, []int{2, 4}
 	c.trocaTema(temaAtual)
-	if c.Pagina != 4 || len(c.RodizioPags) != 2 {
+	if c.Pagina != 4 || len(c.RodizioPags) != 5 {
 		t.Error(c)
 	}
 }

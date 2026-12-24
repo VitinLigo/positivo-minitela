@@ -119,3 +119,16 @@ func (s *espectro) Alturas() (r [proto.NBarras]float64) {
 	}
 	return r
 }
+
+// Baixa faz as barrinhas descerem aos poucos quando a música para.
+func (s *espectro) Baixa() (r [proto.NBarras]uint32) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.nivel {
+		if s.nivel[i] *= .72; s.nivel[i] < .05 {
+			s.nivel[i] = 0
+		}
+		r[i] = uint32(math.Round(min(max(s.nivel[i], 0), 1) * proto.MaxBarra))
+	}
+	return
+}

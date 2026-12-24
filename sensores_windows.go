@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
+	"os"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -57,15 +58,15 @@ func memoria() int {
 	return int(m.uso)
 }
 
-func bateria() int {
+func bateria() (pct int, tomada, carregando bool) {
 	var s struct {
 		ac, flag, pct, econ byte
 		_                   [2]uint32
 	}
 	if r, _, _ := pEnergia.Call(uintptr(unsafe.Pointer(&s))); r == 0 || s.pct > 100 {
-		return -1
+		return -1, true, false
 	}
-	return int(s.pct)
+	return int(s.pct), s.ac == 1, s.flag&8 != 0 && s.flag != 255
 }
 
 // medidorGPU soma o uso do motor 3D de todos os programas.
@@ -278,4 +279,41 @@ func (l *leitorMusica) roda(registra func(string, ...any)) {
 		registra("leitor de música parou: %v", err)
 		time.Sleep(espera)
 	}
+}
+
+// medidorRede soma o tráfego das placas de rede, sem contar as virtuais internas.
+type medidorRede struct{ consulta, baixa, envia uintptr }
+
+func novaRede() *medidorRede {
+	m := &medidorRede{}
+	if pdh.Load() != nil {
+		return m
+	}
+	if r, _, _ := pdh.NewProc("PdhOpenQueryW").Call(0, 0, uintptr(unsafe.Pointer(&m.consulta))); r != 0 {
+		return &medidorRede{}
+	}
+	for n, c := range map[string]*uintptr{`\Network Interface(*)\Bytes Received/sec`: &m.baixa, `\Network Interface(*)\Bytes Sent/sec`: &m.envia} {
+		p, _ := windows.UTF16PtrFromString(n)
+		pdh.NewProc("PdhAddEnglishCounterW").Call(m.consulta, uintptr(unsafe.Pointer(p)), 0, uintptr(unsafe.Pointer(c)))
+	}
+	pdh.NewProc("PdhCollectQueryData").Call(m.consulta)
+	return m
+}
+
+func (m *medidorRede) Le() (r Rede) {
+	if m.consulta != 0 {
+		pdh.NewProc("PdhCollectQueryData").Call(m.consulta)
+		for _, c := range contadores(m.baixa) {
+			r.Baixa += c.valor
+		}
+		for _, c := range contadores(m.envia) {
+			r.Envia += c.valor
+		}
+	}
+	raiz, _ := windows.UTF16PtrFromString(os.Getenv("SystemDrive") + `\`)
+	var livre, total uint64
+	if windows.GetDiskFreeSpaceEx(raiz, &livre, &total, nil) == nil {
+		r.Livre, r.Total = float64(livre), float64(total)
+	}
+	return
 }

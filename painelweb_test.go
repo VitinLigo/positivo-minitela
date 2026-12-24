@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -19,11 +20,14 @@ func painelTeste(c *Config) *painelWeb {
 	pag := uint32(1)
 	fila := []Faixa{{"Próxima música", "Primeiro nome"}, {"Outra canção da fila", "Segundo nome"}, {"Curta", "Terceiro nome"}}
 	p, nova := &painelWeb{chave: "segredo"}, "1.1.0"
+	crono, dir, inicio := &cronometro{}, os.Getenv("MINITELA_DEMO"), time.Now()
 	p.vista = func() Vista {
 		v := Vista{Pagina: pag, Situacao: "Conectado à minitela", Conectado: true, Fabrica: true}
-		v.preenche(Estado{CPU: 23, GPU: 47, RAM: 65, Bateria: 82, TempCPU: 52, TempGPU: 47,
+		e := Estado{Carregando: true, Crono: crono.Vista(time.Now()), Aberto: time.Since(inicio), AgendaLida: true, Agenda: []Compromisso{{"Reunião da equipe", d.AddDate(0, 0, 3), d.AddDate(0, 0, 4), false}}, Mensagens: []Mensagem{{"Nome do contato", "Oi! Você vem hoje à noite?"}}, Rede: Rede{12.4e6, 830e3, 212e9, 511e9}, CPU: 23, GPU: 47, RAM: 65, Bateria: 82, TempCPU: 52, TempGPU: 47,
 			Musica: Musica{Titulo: "Nome da música em duas linhas", Artista: "Nome do artista", Tocando: true, Pos: 80, Dur: 200, Capa: px, Fonte: "Spotify.exe"}, Fila: fila,
-			Previsao: &Previsao{Cidade: "São Paulo", Agora: 26, Icone: 1, Dias: []Dia{{d, 25, 37, 1}, {d.AddDate(0, 0, 1), 25, 38, 0}, {d.AddDate(0, 0, 2), 22, 29, 3}}}}, *c)
+			Previsao: &Previsao{Cidade: "São Paulo", Agora: 26, Icone: 1, Dias: []Dia{{d, 25, 37, 1}, {d.AddDate(0, 0, 1), 25, 38, 0}, {d.AddDate(0, 0, 2), 22, 29, 3}}}}
+		v.preenche(e, *c)
+		v.preencheTela(e, *c, time.Now())
 		s := &espectro{}
 		s.Barras(time.Now())
 		v.Barras = s.Alturas()
@@ -31,7 +35,29 @@ func painelTeste(c *Config) *painelWeb {
 		return v
 	}
 	p.muda = c.aplica
-	p.acao = func(a, _ string) error {
+	p.poe = func(nome string, b []byte) error {
+		i, err := guardaImagem(dir, nome, b)
+		if err == nil {
+			c.Imagens = append(c.Imagens, i)
+			c.Gravadas = append(c.Gravadas, Gravada{ID: i.ID, Inicio: len(c.Gravadas), N: 1})
+		}
+		return err
+	}
+	p.pega = func(id string) ([]byte, error) { return leImagem(dir, id) }
+	p.acao = func(a, valor string) error {
+		switch a {
+		case "tela":
+			n, _ := strconv.Atoi(valor)
+			pag = uint32(n)
+			return nil
+		case "crono":
+			crono.Alterna(time.Now())
+			return nil
+		case "crono-tempo":
+			n, _ := strconv.Atoi(valor)
+			crono.Prepara(time.Duration(n) * time.Minute)
+			return nil
+		}
 		if a == "fila" {
 			fila = nil
 		}
@@ -66,7 +92,7 @@ func TestPainelWeb(t *testing.T) {
 			t.Errorf("%v: %d", x, n)
 		}
 	}
-	if n, b := pede("POST", "/ui/api/config", `{"brilho":900,"brilho_da_capa":1,"tema":"fabrica","gravar_tema":"fabrica","paginas_do_rodizio":[3,9]}`, "segredo", eu); n != 200 {
+	if n, b := pede("POST", "/ui/api/config", `{"brilho":900,"brilho_da_capa":1,"tema":"fabrica","gravar_tema":"fabrica","paginas_do_rodizio":[3,99]}`, "segredo", eu); n != 200 {
 		t.Error(n, b)
 	}
 	if c.Brilho != 100 || c.BrilhoCapa != 30 || c.Tema != temaAtual || c.GravarTema != "" || len(c.RodizioPags) != 1 {
@@ -92,7 +118,7 @@ func TestDemo(t *testing.T) {
 		t.Skip()
 	}
 	c := padrao()
-	c.Tema, c.Pagina, c.RodizioPags = temaAtual, 1, []int{1, 2, 3, 4}
+	c.Tema, c.Pagina, c.RodizioPags = temaAtual, 1, []int{1, 2, 3, 4, 5, 6, 8}
 	p := painelTeste(&c)
 	http.ListenAndServe("127.0.0.1:8099", p.rotas("127.0.0.1:8099"))
 }

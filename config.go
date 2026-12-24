@@ -9,28 +9,40 @@ import (
 )
 
 type Config struct {
-	Cidade      string `json:"cidade"`  // vazio = usa a do app oficial
-	Brilho      uint32 `json:"brilho"`  // 5 a 100
-	Pagina      uint32 `json:"pagina"`  // 1 a 7
-	Rodizio     bool   `json:"rodizio"` // troca de página sozinho
-	RodizioPags []int  `json:"paginas_do_rodizio"`
-	RodizioSegs int    `json:"segundos_por_pagina"`
-	CapaFundo   bool   `json:"capa_no_fundo"`
-	Desfoque    int    `json:"desfoque_da_capa"` // 0 a 100
-	BrilhoCapa  int    `json:"brilho_da_capa"`   // 30 a 100
-	Clima       bool   `json:"clima"`
-	Tema        string `json:"tema"`                    // o que está gravado na tela: "fabrica", ou "proprio" até "proprio4"
-	GravarTema  string `json:"gravar_tema,omitempty"`   // pedido de gravação, vale uma vez só
-	Adiada      string `json:"versao_adiada,omitempty"` // atualização que a pessoa deixou para depois
-	Nota        string `json:"nota"`                    // aparece no Painel quando não há música
+	Cidade        string    `json:"cidade"`  // vazio = usa a do app oficial
+	Brilho        uint32    `json:"brilho"`  // 5 a 100
+	Pagina        uint32    `json:"pagina"`  // 1 a 7
+	Rodizio       bool      `json:"rodizio"` // troca de página sozinho
+	RodizioPags   []int     `json:"paginas_do_rodizio"`
+	RodizioSegs   int       `json:"segundos_por_pagina"`
+	CapaFundo     bool      `json:"capa_no_fundo"`
+	Desfoque      int       `json:"desfoque_da_capa"` // 0 a 100
+	BrilhoCapa    int       `json:"brilho_da_capa"`   // 30 a 100
+	Clima         bool      `json:"clima"`
+	Tema          string    `json:"tema"`                  // o que está gravado na tela: "fabrica", ou "proprio" até "proprio5"
+	GravarTema    string    `json:"gravar_tema,omitempty"` // pedido de gravação, vale uma vez só
+	Relogio       int       `json:"modelo_do_relogio"`
+	Lembretes     string    `json:"lembretes"`
+	AgendaLink    string    `json:"agenda"` // endereço iCal, que é secreto
+	Mensagens     bool      `json:"mensagens"`
+	Imagens       []Imagem  `json:"imagens"`
+	Gravadas      []Gravada `json:"imagens_gravadas"`
+	SegsImagem    int       `json:"segundos_por_imagem"`
+	Animacoes     bool      `json:"animacoes"`
+	Avisos        bool      `json:"avisos"`
+	Guia          bool      `json:"guia_visto"`
+	ApagaFora     bool      `json:"apagar_ao_sair"`
+	MinutosSemUso int       `json:"minutos_sem_uso"`         // 0 = só ao bloquear, suspender ou desligar
+	Adiada        string    `json:"versao_adiada,omitempty"` // atualização que a pessoa deixou para depois
+	Nota          string    `json:"nota"`                    // aparece no Painel quando não há música
 }
 
 func padrao() Config {
-	return Config{Tema: "fabrica", Brilho: 75, Pagina: 2, RodizioPags: []int{2, 3, 4}, RodizioSegs: 15, CapaFundo: true, Desfoque: 25, BrilhoCapa: 85, Clima: true}
+	return Config{Tema: "fabrica", Brilho: 75, Pagina: 2, RodizioPags: []int{2, 3, 4}, RodizioSegs: 15, CapaFundo: true, Desfoque: 25, BrilhoCapa: 85, Clima: true, ApagaFora: true, MinutosSemUso: 10, SegsImagem: 10, Animacoes: true, Avisos: true}
 }
 
 func versaoTema(tema string) int {
-	return map[string]int{"proprio": 1, "proprio2": 2, "proprio3": 3, "proprio4": 4}[tema]
+	return map[string]int{"proprio": 1, "proprio2": 2, "proprio3": 3, "proprio4": 4, "proprio5": 5}[tema]
 }
 
 func (c *Config) corrige() {
@@ -45,9 +57,15 @@ func (c *Config) corrige() {
 	if len(c.RodizioPags) == 0 {
 		c.RodizioPags = []int{2, 3, 4}
 	}
+	// Ligar a tela é o que autoriza ler as mensagens.
+	c.Mensagens = versaoTema(c.Tema) >= 5 && slices.Contains(c.RodizioPags, telaMensagens)
 	c.BrilhoCapa = min(max(c.BrilhoCapa, 30), 100)
 	c.Desfoque = min(max(c.Desfoque, 0), 100)
 	c.RodizioSegs = max(c.RodizioSegs, 5)
+	c.Relogio = min(max(c.Relogio, 0), nRelogios-1)
+	c.SegsImagem = min(max(c.SegsImagem, 3), 600)
+	c.Lembretes = string([]rune(c.Lembretes)[:min(len([]rune(c.Lembretes)), 600)])
+	c.MinutosSemUso = min(max(c.MinutosSemUso, 0), 120)
 }
 
 // trocaTema acerta as páginas quando outro visual é gravado, mantendo as escolhas.
@@ -60,6 +78,14 @@ func (c *Config) trocaTema(novo string) {
 		c.Pagina, c.RodizioPags = 2, []int{2, 3, 4}
 	case antes == "fabrica":
 		c.Pagina, c.RodizioPags = 1, []int{1, 2, 3, 4}
+	}
+	if versaoTema(novo) == 5 && versaoTema(antes) < 5 {
+		// Depois do Clima, os números eram de outras telas.
+		c.RodizioPags = slices.DeleteFunc(slices.Clone(c.RodizioPags), func(p int) bool { return p > telaClima })
+		c.RodizioPags = append(c.RodizioPags, telaLembretes, telaCronometro, telaImagens)
+		if c.Pagina > telaClima {
+			c.Pagina = 1
+		}
 	}
 	c.corrige()
 }

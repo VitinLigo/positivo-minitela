@@ -1,0 +1,41 @@
+name: Release
+
+# Quando a versão em atualiza.go muda, monta o programa e publica a release.
+on:
+  push:
+    branches: [main]
+    paths: [atualiza.go, .github/workflows/release.yml]
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Ver se esta versão já saiu
+        id: versao
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(sed -nE 's/.*versao += "([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' atualiza.go | head -n1)
+          test -n "$v"
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" > /dev/null 2>&1; then echo "nova=nao" >> "$GITHUB_OUTPUT"; else echo "nova=sim" >> "$GITHUB_OUTPUT"; fi
+      - name: Testar e montar
+        if: steps.versao.outputs.nova == 'sim'
+        run: |
+          go test ./...
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o PositivoMinitela.exe .
+      - name: Publicar
+        if: steps.versao.outputs.nova == 'sim'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.versao.outputs.v }}
+        run: gh release create "v$V" PositivoMinitela.exe --target "$GITHUB_SHA" --title "Positivo Minitela $V" --notes-file "novidades/$V.md"

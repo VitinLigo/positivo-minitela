@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	versao      = "1.0.0"
+	versao      = "1.1.0"
 	repositorio = "VitinLigo/positivo-minitela"
 	arqPrograma = "PositivoMinitela.exe"
 )

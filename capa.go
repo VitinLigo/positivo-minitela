@@ -17,21 +17,25 @@ var (
 	niveis3 = [5]float64{0, 24, 56, 98, 150}
 	//go:embed tema/paleta.json
 	paletaJSON []byte
-	paleta4    = func() (p [][3]float64) {
-		if err := json.Unmarshal(paletaJSON, &p); err != nil || len(p) != proto.NCores {
-			panic("paleta da capa inválida")
-		}
-		return
-	}()
-	paletaLab = func() (l [][3]float64) {
-		for _, c := range paleta4 {
-			l = append(l, lab(c))
-		}
-		return
-	}()
+	//go:embed tema/paleta5.json
+	paleta5JSON []byte
+	paletas     = map[int]paleta{4: lePaleta(paletaJSON, proto.NCores), 5: lePaleta(paleta5JSON, proto.NCores5)}
 	// Sem capa, um degradê discreto de cinza para preto.
 	capaPadrao = [2][3]float64{{52, 52, 62}, {4, 4, 6}}
 )
+
+// paleta são as cores gravadas no visual, também em Oklab para comparar.
+type paleta struct{ rgb, lab [][3]float64 }
+
+func lePaleta(b []byte, n int) (p paleta) {
+	if err := json.Unmarshal(b, &p.rgb); err != nil || len(p.rgb) != n {
+		panic("paleta da capa inválida")
+	}
+	for _, c := range p.rgb {
+		p.lab = append(p.lab, lab(c))
+	}
+	return
+}
 
 const tomBranco = proto.NTons - 1
 
@@ -84,7 +88,7 @@ func indice(tema int, c [3]float64) (n uint32) {
 		return
 	}
 	q, menor := lab(c), math.Inf(1)
-	for i, p := range paletaLab {
+	for i, p := range paletas[tema].lab {
 		if d := (p[0]-q[0])*(p[0]-q[0]) + (p[1]-q[1])*(p[1]-q[1]) + (p[2]-q[2])*(p[2]-q[2]); d < menor {
 			n, menor = uint32(i), d
 		}
@@ -97,7 +101,8 @@ func corCapa(tema int, n uint32) [3]float64 {
 	if tema < 4 {
 		return [3]float64{niveis3[n/25%5], niveis3[n/5%5], niveis3[n%5]}
 	}
-	return paleta4[n%proto.NCores]
+	p := paletas[tema].rgb
+	return p[int(n)%len(p)]
 }
 
 // CoresCapa resume a capa nos pontos da malha. brilho vai de 0 a 1 e escurece o

@@ -39,6 +39,11 @@ type app struct {
 	janela             janelaConfig
 	spotify            *spotify
 	novidade           *atualizador
+	fora               ausencia
+	crono              cronometro
+	agendaJa           chan struct{}
+	agendaOK           string
+	mensagemOK         string
 	climaJa            chan struct{}
 	dizer              string
 	ligado             bool
@@ -78,10 +83,21 @@ func (a *app) muda(f func(*Estado)) {
 
 func (a *app) coleta() {
 	cpu, gpu, calor := &medidorCPU{}, novaGPU(), novoTermometro()
+	var rede *medidorRede
 	for i := 0; ; i++ {
-		c, g, r, b := cpu.Le(), gpu.Le(), memoria(), bateria()
+		c, g, r := cpu.Le(), gpu.Le(), memoria()
+		b, tomada, carrega := bateria()
 		tc, tg := calor.Le()
-		a.muda(func(e *Estado) { e.CPU, e.GPU, e.RAM, e.Bateria, e.TempCPU, e.TempGPU = c, g, r, b, tc, tg })
+		a.muda(func(e *Estado) {
+			e.CPU, e.GPU, e.RAM, e.Bateria, e.TempCPU, e.TempGPU, e.NaTomada, e.Carregando = c, g, r, b, tc, tg, tomada, carrega
+		})
+		if slices.Contains(a.cfg.Le().RodizioPags, telaRede) {
+			if rede == nil {
+				rede = novaRede()
+			}
+			n := rede.Le()
+			a.muda(func(e *Estado) { e.Rede = n })
+		}
 		if i%10 == 0 {
 			w, t := wifi(), bluetooth()
 			a.muda(func(e *Estado) { e.Wifi, e.Bluetooth = w, t })
@@ -131,6 +147,37 @@ func (a *app) clima() {
 		select {
 		case <-time.After(espera):
 		case <-a.climaJa:
+		}
+	}
+}
+
+func (a *app) agenda() {
+	for {
+		espera := 10 * time.Minute
+		link := a.cfg.Le().AgendaLink
+		var l []Compromisso
+		situacao, lida := "", false
+		if link != "" {
+			x, err := buscaAgenda(link, time.Now())
+			if err != nil {
+				log.Printf("agenda: %v", err)
+				situacao, espera = "Não consegui abrir: "+err.Error()+".", 2*time.Minute
+			} else {
+				l, lida, situacao = x, true, fmt.Sprintf("Ligada, com %d compromissos nos próximos 7 dias", len(x))
+			}
+		}
+		a.muda(func(e *Estado) {
+			if lida || link == "" {
+				e.Agenda = l
+			}
+			e.AgendaLida = lida || e.AgendaLida && link != ""
+		})
+		a.mu.Lock()
+		a.agendaOK = situacao
+		a.mu.Unlock()
+		select {
+		case <-time.After(espera):
+		case <-a.agendaJa:
 		}
 	}
 }
@@ -211,8 +258,31 @@ func (a *app) roda() {
 				}
 				c := a.cfg.Le()
 				pag := paginaAtual(c, time.Since(a.inicio))
+				fora := c.ApagaFora && a.fora.Fora()
+				if fora {
+					c.Brilho = 0
+				}
+				if a.crono.Toca(time.Now()) {
+					log.Print("cronômetro: o tempo acabou")
+					user32.NewProc("MessageBeep").Call(0x40)
+				}
+				e.Crono, e.Aberto = a.crono.Vista(time.Now()), time.Since(a.inicio)
 				err = envia(tela, e, c, pag, time.Now())
-				a.animando.Store(tela.Tema > 0 && pag == pagMusica && e.Musica.Tocando)
+				a.fora.poeEscura(fora && err == nil)
+				a.animando.Store(!fora && tela.Tema > 0 && pag == pagMusica && e.Musica.Tocando)
+				if err == nil && !fora && tela.Tema >= 5 {
+					if pag == pagMusica && !e.Musica.Tocando {
+						err = a.para(tela, c, e.Musica)
+					} else if pag == telaSistema && e.Carregando && c.Animacoes && versaoTema(c.Tema) >= 5 {
+						espera = 0
+						err = a.repete(func() error { return tela.Numero(proto.BatCarga, carga(e.Bateria, time.Since(a.inicio))) })
+					} else if pag == telaImagens && len(c.Gravadas) > 0 {
+						espera = 0
+						err = a.repete(func() error {
+							return tela.Numero(proto.Imagem, quadroImagem(c.Gravadas, c.SegsImagem, time.Since(a.inicio)))
+						})
+					}
+				}
 				if err == nil && a.animando.Load() {
 					espera = 0
 					err = a.anima(tela)
@@ -246,6 +316,41 @@ func (a *app) roda() {
 		case <-time.After(espera):
 		}
 	}
+}
+
+// para faz as barrinhas descerem até o fim quando a música é pausada.
+func (a *app) para(t *proto.Tela, c Config, m Musica) error {
+	_, tom := coresMusica(m, c)
+	for c.Animacoes {
+		v := a.som.Baixa()
+		if v == [proto.NBarras]uint32{} {
+			break
+		}
+		if err := t.Barras(v, tom); err != nil {
+			return err
+		}
+		time.Sleep(45 * time.Millisecond)
+	}
+	return t.Barras([proto.NBarras]uint32{}, tom)
+}
+
+// repete anima uma parte da tela por um segundo ou até algo mudar.
+func (a *app) repete(f func() error) error {
+	passo := time.NewTicker(30 * time.Millisecond)
+	defer passo.Stop()
+	for fim := time.Now().Add(time.Second); time.Now().Before(fim); {
+		select {
+		case <-a.sair:
+			return nil
+		case <-a.acorda:
+			return nil
+		case <-passo.C:
+			if err := f(); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // anima mexe as barrinhas da música por um segundo ou até algo mudar.
@@ -282,7 +387,8 @@ func (a *app) vista() Vista {
 	c := a.cfg.Le()
 	a.mu.Lock()
 	e := a.estado
-	v := Vista{Situacao: a.dizer, Conectado: a.ligado, Pausado: a.pausado, Gravando: a.gravando || a.pedido != ""}
+	e.Crono, e.Aberto = a.crono.Vista(time.Now()), time.Since(a.inicio)
+	v := Vista{AgendaOK: a.agendaOK, MensagemOK: a.mensagemOK, Situacao: a.dizer, Conectado: a.ligado, Pausado: a.pausado, Gravando: a.gravando || a.pedido != ""}
 	a.mu.Unlock()
 	if v.Situacao == "" {
 		v.Situacao = "Procurando a minitela"
@@ -290,6 +396,7 @@ func (a *app) vista() Vista {
 	v.preenche(e, c)
 	v.Spotify, v.Versao = a.spotify.Vista(), a.novidade.Vista(c.Adiada)
 	v.Pagina, v.Inicio = paginaAtual(c, time.Since(a.inicio)), iniciaComWindows()
+	v.preencheTela(e, c, time.Now())
 	_, err := os.Stat(arquivoFabrica())
 	v.Fabrica = err == nil
 	v.Barras = a.som.Alturas()
@@ -303,6 +410,13 @@ func (a *app) mudaConfig(b []byte) error {
 	if d := a.cfg.Le(); d.Cidade != antes.Cidade || d.Clima != antes.Clima {
 		select {
 		case a.climaJa <- struct{}{}:
+		default:
+		}
+	}
+	if a.cfg.Le().AgendaLink != antes.AgendaLink {
+		a.muda(func(e *Estado) { e.Agenda, e.AgendaLida = nil, false })
+		select {
+		case a.agendaJa <- struct{}{}:
 		default:
 		}
 	}
@@ -329,7 +443,7 @@ func (a *app) acao(q, valor string) error {
 		a.mu.Lock()
 		a.pausado = !a.pausado
 		a.mu.Unlock()
-		a.cutuca()
+		a.menuAtualiza()
 	case "pasta":
 		return escondido("explorer.exe", a.dir).Start()
 	case "spotify":
@@ -355,6 +469,37 @@ func (a *app) acao(q, valor string) error {
 		a.marcaNovidade()
 	case "atualizar":
 		return a.atualizaApp()
+	case "tela":
+		n, err := strconv.Atoi(valor)
+		if err != nil {
+			return errors.New("tela desconhecida")
+		}
+		a.cfg.Muda(func(c *Config) { c.Pagina, c.Rodizio = uint32(max(n, 1)), false })
+		a.menuAtualiza()
+	case "crono":
+		a.crono.Alterna(time.Now())
+		a.cutuca()
+	case "crono-zera":
+		a.crono.Prepara(time.Duration(a.crono.Vista(time.Now()).Alvo) * time.Second)
+		a.cutuca()
+	case "crono-tempo":
+		n, err := strconv.Atoi(valor)
+		if err != nil {
+			return errors.New("tempo inválido")
+		}
+		a.crono.Prepara(time.Duration(min(max(n, 0), 99)) * time.Minute)
+		a.cutuca()
+	case "imagem-tira":
+		if p, err := arquivoImagem(a.dir, valor); err != nil {
+			return err
+		} else {
+			a.cfg.Muda(func(c *Config) {
+				c.Imagens = slices.DeleteFunc(slices.Clone(c.Imagens), func(i Imagem) bool { return i.ID == valor })
+			})
+			os.Remove(p)
+		}
+	case "fabrica":
+		a.grava("fabrica")
 	case "gravar":
 		a.grava(temaAtual)
 	default:
@@ -363,12 +508,24 @@ func (a *app) acao(q, valor string) error {
 	return nil
 }
 
+func (a *app) novaImagem(nome string, b []byte) error {
+	if len(a.cfg.Le().Imagens) >= maxImagens {
+		return fmt.Errorf("Cabem até %d imagens. Tire uma para pôr outra.", maxImagens)
+	}
+	i, err := guardaImagem(a.dir, nome, b)
+	if err != nil {
+		return err
+	}
+	a.cfg.Muda(func(c *Config) { c.Imagens = append(slices.Clone(c.Imagens), i) })
+	return nil
+}
+
 // botao passa para a próxima página, como no app oficial.
 func (a *app) botao() { a.passa(1) }
 
 func (a *app) passa(passo int) {
 	a.cfg.Muda(func(c *Config) {
-		c.Pagina = proxima(c.RodizioPags, paginaAtual(*c, time.Since(a.inicio)), passo)
+		c.Pagina = proxima(telasPossiveis(*c), paginaAtual(*c, time.Since(a.inicio)), passo)
 		c.Rodizio = false
 	})
 	a.menuAtualiza()
@@ -437,72 +594,16 @@ func (a *app) menu() {
 	a.status = func(s string) { st.SetTitle(s) }
 	systray.AddSeparator()
 
-	pags := systray.AddMenuItem("Página", "")
-	var itens []*systray.MenuItem
-	rodizio := systray.AddMenuItemCheckbox("Trocar de página sozinho", "", a.cfg.Le().Rodizio)
-	atualiza := func() {
-		c := a.cfg.Le()
-		for i, m := range itens {
-			marca(m, !c.Rodizio && int(c.Pagina) == i+1)
-		}
-		marca(rodizio, c.Rodizio)
+	pausa := systray.AddMenuItemCheckbox("Pausar (liberar para o app oficial)", "", false)
+	sair := systray.AddMenuItem("Sair", "")
+	a.atualiza = func() {
+		a.mu.Lock()
+		p := a.pausado
+		a.mu.Unlock()
+		marca(pausa, p)
 		a.cutuca()
 	}
-	for i := range 7 {
-		m := pags.AddSubMenuItemCheckbox("", "", false)
-		itens = append(itens, m)
-		go func() {
-			for range m.ClickedCh {
-				a.cfg.Muda(func(c *Config) { c.Pagina, c.Rodizio = uint32(i+1), false })
-				atualiza()
-			}
-		}()
-	}
-	atualiza()
-	a.atualiza = atualiza
-	a.temaMudou = func() {
-		n := nomesPaginas(a.cfg.Le().Tema)
-		for i, m := range itens {
-			if i < len(n) {
-				m.SetTitle(n[i])
-				m.Show()
-			} else {
-				m.Hide()
-			}
-		}
-		atualiza()
-	}
-	a.temaMudou()
-
-	bri := systray.AddMenuItem("Brilho", "")
-	var niveis []*systray.MenuItem
-	valores := []uint32{10, 25, 50, 75, 100}
-	marcaBrilho := func() {
-		for i, m := range niveis {
-			marca(m, a.cfg.Le().Brilho == valores[i])
-		}
-	}
-	for _, v := range valores {
-		m := bri.AddSubMenuItemCheckbox(fmt.Sprintf("%d%%", v), "", false)
-		niveis = append(niveis, m)
-		go func() {
-			for range m.ClickedCh {
-				a.cfg.Muda(func(c *Config) { c.Brilho = v })
-				marcaBrilho()
-				a.cutuca()
-			}
-		}()
-	}
-	marcaBrilho()
-
-	pausa := systray.AddMenuItemCheckbox("Pausar (liberar para o app oficial)", "", false)
-	systray.AddSeparator()
-	inicio := systray.AddMenuItemCheckbox("Iniciar com o Windows", "", iniciaComWindows())
-	temas := systray.AddMenuItem("Visual da minitela", "")
-	temaProprio := temas.AddSubMenuItem("Gravar o visual próprio...", "")
-	temaFabrica := temas.AddSubMenuItem("Voltar ao visual de fábrica...", "")
-	pasta := systray.AddMenuItem("Abrir pasta de configuração", "")
-	sair := systray.AddMenuItem("Sair", "")
+	a.temaMudou = a.atualiza
 
 	a.fim = sync.OnceFunc(func() {
 		a.janela.fecha()
@@ -518,7 +619,10 @@ func (a *app) menu() {
 	go a.coleta()
 	go a.spotify.roda(a.musica.Le, log.Printf)
 	go a.clima()
+	go a.agenda()
+	go a.leMensagens(log.Printf)
 	go a.vigiaNovidade()
+	go a.vigiaAusencia()
 	go a.roda()
 	go ouveChamado(a.janela.abre)
 	go ouveBotao(a.botao)
@@ -530,27 +634,11 @@ func (a *app) menu() {
 				a.janela.abre()
 			case <-a.itemNovo.ClickedCh:
 				a.janela.abre()
-			case <-rodizio.ClickedCh:
-				a.cfg.Muda(func(c *Config) { c.Rodizio = !c.Rodizio })
-				atualiza()
 			case <-pausa.ClickedCh:
 				a.mu.Lock()
 				a.pausado = !a.pausado
-				p := a.pausado
 				a.mu.Unlock()
-				marca(pausa, p)
-				a.cutuca()
-			case <-inicio.ClickedCh:
-				if err := defineInicio(!iniciaComWindows()); err != nil {
-					log.Printf("iniciar com o Windows: %v", err)
-				}
-				marca(inicio, iniciaComWindows())
-			case <-temaProprio.ClickedCh:
-				a.pedeTema(temaAtual)
-			case <-temaFabrica.ClickedCh:
-				a.pedeTema("fabrica")
-			case <-pasta.ClickedCh:
-				escondido("explorer.exe", a.dir).Start()
+				a.atualiza()
 			case <-sair.ClickedCh:
 				a.mu.Lock()
 				ocupado := a.gravando || a.pedido != ""
@@ -614,7 +702,7 @@ func main() {
 	if f, err := os.OpenFile(arq, modo, 0o600); err == nil {
 		log.SetOutput(f)
 	}
-	a := &app{cfg: abreConfig(dir), dir: dir, inicio: time.Now(), acorda: make(chan struct{}, 1), climaJa: make(chan struct{}, 1),
+	a := &app{cfg: abreConfig(dir), dir: dir, inicio: time.Now(), acorda: make(chan struct{}, 1), climaJa: make(chan struct{}, 1), agendaJa: make(chan struct{}, 1),
 		sair: make(chan struct{}), saiu: make(chan struct{}), estado: Estado{CPU: -1, GPU: -1, RAM: -1, Bateria: -1, TempCPU: -1, TempGPU: -1}}
 	if t := a.cfg.Le().GravarTema; t != "" {
 		// Apaga o pedido antes de começar, para nunca repetir a gravação sozinho.
@@ -628,7 +716,7 @@ func main() {
 	log.Printf("versão %s", versao)
 	a.novidade = &atualizador{site: "https://api.github.com/repos/" + repositorio + "/releases/latest"}
 	a.spotify = novoSpotify(filepath.Join(dir, "spotify.json"), cifra, decifra)
-	a.web = painelWeb{vista: a.vista, muda: a.mudaConfig, acao: a.acao}
+	a.web = painelWeb{vista: a.vista, muda: a.mudaConfig, acao: a.acao, poe: a.novaImagem, pega: func(id string) ([]byte, error) { return leImagem(a.dir, id) }}
 	if err := a.web.abre(); err != nil {
 		log.Printf("janela de configuração: %v", err)
 	}

@@ -64,6 +64,32 @@ const (
 	Nome1       Reg = 1310 // até 1312
 	NomeArtista Reg = 1313
 	Grau1       Reg = 1320 // até 1322: algarismos da temperatura; 10 é vazio, 11 é menos
+
+	// Só a partir da quinta versão.
+	Aviso    Reg = 1330 // 0 nada, 1 bateria fraca, 2 processador quente
+	MusicPos Reg = 1331
+	MusicDur Reg = 1332
+	DataSem  Reg = 1333
+	DataDia  Reg = 1334
+	DataMes  Reg = 1335
+	HoraTxt  Reg = 1336
+	MusicTmp Reg = 1337
+	BatCarga Reg = 1338 // parte vazia da barra, animada ao carregar
+	BatRaio  Reg = 1339
+	Linha1   Reg = 1340 // até 1346, em branco
+	Apoio1   Reg = 1347 // até 1353, as mesmas linhas em cinza
+	Extenso1 Reg = 1354 // até 1357
+	Cabeca   Reg = 1358 // título da página de texto
+	Conta1   Reg = 1360 // até 1363: algarismos do cronômetro
+	ContaTxt Reg = 1364
+	Imagem   Reg = 1370
+)
+
+const (
+	NLinhas  = 7
+	NTracos  = 60 // o anel de segundos
+	NImagens = 15 // figuras guardadas no visual para as imagens da pessoa
+	MaxToca  = 7  // passos entre o ícone de pausa (0) e o de tocar
 )
 
 type def struct {
@@ -95,6 +121,7 @@ const (
 	MaxBarra = 12
 	NTons    = 25  // cores de destaque, a partir da terceira versão
 	NCores   = 150 // cores da capa na quarta versão
+	NCores5  = 102 // e na quinta
 )
 
 var barras = [NBarras]Reg{1086, 1087, 1088, 1089, 1091, 1092, 1093, 1094, 1095, 1096, 1097, 1098, 1099, 1105, 1106, 1107}
@@ -106,6 +133,20 @@ var capa3 = [25]Reg{1125, 1126, 1127, 1128, 1129, 1130, 1131, 1132, 1133, 1134, 
 var capa4 = func() (r [81]Reg) {
 	for i := range r {
 		r[i] = Reg(1200 + i)
+	}
+	return
+}()
+
+var capa5 = func() (r [81]Reg) {
+	for i := range r {
+		r[i] = Reg(1500 + i)
+	}
+	return
+}()
+
+var tracos = func() (r [NTracos]Reg) {
+	for i := range r {
+		r[i] = Reg(1400 + i)
 	}
 	return
 }()
@@ -141,9 +182,27 @@ var proprio4 = func() map[Reg]def {
 	return m
 }()
 
+var proprio5 = func() map[Reg]def {
+	m := map[Reg]def{
+		MusicaToca: {max: MaxToca}, Aviso: {max: 2}, BatCarga: {max: 20}, BatRaio: {max: 1}, Cabeca: {max: 4}, Imagem: {max: NImagens - 1}, Pagina: {max: 10},
+		MusicPos: {bytes: 16}, MusicDur: {bytes: 16}, MusicTmp: {bytes: 32}, DataSem: {bytes: 32}, DataDia: {bytes: 16}, DataMes: {bytes: 32},
+		HoraTxt: {bytes: 16}, ContaTxt: {bytes: 48},
+	}
+	for i := range Reg(NLinhas) {
+		m[Linha1+i], m[Apoio1+i] = def{bytes: 64}, def{bytes: 64}
+	}
+	for i := range Reg(4) {
+		m[Extenso1+i], m[Conta1+i] = def{bytes: 48}, def{max: 9}
+	}
+	return m
+}()
+
 // regra diz o que se pode escrever em um registrador na versão do tema que está
 // na tela: 0 é o de fábrica, 1 em diante são os próprios.
 func regra(r Reg, tema int) (def, bool) {
+	if d, ok := proprio5[r]; ok && tema >= 5 {
+		return d, true
+	}
 	if d, ok := proprio[r]; ok && tema >= 1 {
 		return d, true
 	}
@@ -342,15 +401,42 @@ func (t *Tela) Barras(v [NBarras]uint32, tom int) error {
 
 // Capa troca as cores do fundo da página de música.
 func (t *Tela) Capa(v []uint32) error {
-	regs, maior := capa4[:], uint32(NCores-1)
-	if t.Tema < 3 {
+	regs, maior := capa5[:], uint32(NCores5-1)
+	switch {
+	case t.Tema < 3:
 		return nil
-	} else if t.Tema == 3 {
+	case t.Tema == 3:
 		regs, maior = capa3[:], 124
+	case t.Tema == 4:
+		regs, maior = capa4[:], NCores-1
 	}
 	if len(v) != len(regs) {
 		return fmt.Errorf("a capa tem %d pontos, e não %d", len(v), len(regs))
 	}
+	return t.grupo(regs, v, maior)
+}
+
+// Tracos acende os primeiros n traços do anel na cor pedida (1 rosa, 2 laranja).
+func (t *Tela) Tracos(n int, cor uint32) error {
+	if t.Tema < 5 {
+		return nil
+	}
+	v := make([]uint32, NTracos)
+	for i := range min(max(n, 0), NTracos) {
+		v[i] = cor
+	}
+	return t.grupo(tracos[:], v, 2)
+}
+
+// Valor devolve o último número escrito em um registrador, se ainda valer.
+func (t *Tela) Valor(r Reg) (uint32, bool) {
+	var v uint32
+	n, _ := fmt.Sscan(t.ultimo[r], &v)
+	return v, n == 1
+}
+
+// grupo escreve muitos registradores seguidos, só nos blocos que mudaram.
+func (t *Tela) grupo(regs []Reg, v []uint32, maior uint32) error {
 	for i := 0; i < len(v); i += 16 {
 		f := min(i+16, len(v))
 		p := make([]uint32, f-i)

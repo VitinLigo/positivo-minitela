@@ -18,6 +18,13 @@ type Estado struct {
 	Musica                 Musica
 	Previsao               *Previsao
 	Fila                   []Faixa // as próximas músicas, quando dá para saber
+	NaTomada, Carregando   bool
+	Agenda                 []Compromisso
+	AgendaLida             bool
+	Mensagens              []Mensagem
+	Rede                   Rede
+	Crono                  vistaCrono
+	Aberto                 time.Duration // há quanto tempo o app está aberto
 }
 
 type Musica struct {
@@ -94,6 +101,9 @@ func ou(s, alt string) string {
 
 // envia manda o que mudou desde a última rodada.
 func envia(t *proto.Tela, e Estado, c Config, pagina uint32, agora time.Time) error {
+	if t.Tema >= 5 {
+		return envia5(t, e, c, pagina, agora)
+	}
 	if t.Tema > 0 {
 		return enviaProprio(t, e, c, pagina, agora)
 	}
@@ -142,7 +152,8 @@ func paginaAtual(c Config, desde time.Duration) uint32 {
 	if !c.Rodizio {
 		return c.Pagina
 	}
-	return uint32(c.RodizioPags[int(desde/(time.Duration(c.RodizioSegs)*time.Second))%len(c.RodizioPags)])
+	p := telasPossiveis(c)
+	return uint32(p[int(desde/(time.Duration(c.RodizioSegs)*time.Second))%len(p)])
 }
 
 var meses = [...]string{"jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"}
