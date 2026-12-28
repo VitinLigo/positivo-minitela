@@ -148,6 +148,17 @@ func envia(t *proto.Tela, e Estado, c Config, pagina uint32, agora time.Time) er
 	return t.Numero(proto.Pagina, pagina)
 }
 
+// inicioDoGiro acerta o relógio da troca automática para que a tela dada apareça
+// agora, pelo tempo inteiro. Falha se ela não faz parte da troca.
+func inicioDoGiro(c Config, tela uint32, agora time.Time) (time.Time, bool) {
+	i := slices.Index(telasPossiveis(c), int(tela))
+	return agora.Add(-time.Duration(i*c.RodizioSegs) * time.Second), i >= 0
+}
+
+func trocaMudou(a, b Config) bool {
+	return a.Rodizio != b.Rodizio || b.Rodizio && (a.RodizioSegs != b.RodizioSegs || !slices.Equal(telasPossiveis(a), telasPossiveis(b)))
+}
+
 func paginaAtual(c Config, desde time.Duration) uint32 {
 	if !c.Rodizio {
 		return c.Pagina

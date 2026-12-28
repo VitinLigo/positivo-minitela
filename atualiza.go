@@ -15,9 +15,12 @@ import (
 )
 
 const (
-	versao      = "1.1.0"
-	repositorio = "VitinLigo/positivo-minitela"
-	arqPrograma = "PositivoMinitela.exe"
+	versao      = "1.3.0"
+	arqPrograma = "LigoMinitela.exe"
+	// O número do repositório continua o mesmo quando o nome dele muda.
+	siteVersao = "https://api.github.com/repositories/1510672296/releases/latest"
+	siteCodigo = "https://github.com/VitinLigo/ligo-minitela"
+	siteAntigo = "https://github.com/VitinLigo/positivo-minitela"
 )
 
 // atualizador procura versões novas nas publicações do GitHub. Só baixa e troca
@@ -88,10 +91,17 @@ func pedeGitHub(u string) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	q.Header.Set("User-Agent", "positivo-minitela/"+versao)
+	q.Header.Set("User-Agent", "ligo-minitela/"+versao)
 	c := *web
 	c.Timeout = 5 * time.Minute
 	return c.Do(q)
+}
+
+// linkNosso só aceita arquivos publicados neste repositório, com o nome atual ou
+// com o que ele tinha até a versão 1.3.
+func linkNosso(l string) bool {
+	return strings.HasPrefix(l, siteCodigo+"/releases/download/") ||
+		strings.HasPrefix(l, siteAntigo+"/releases/download/")
 }
 
 func (u *atualizador) procura() error {
@@ -124,7 +134,7 @@ func (u *atualizador) procura() error {
 	}
 	for _, a := range p.Assets {
 		soma, ok := strings.CutPrefix(a.Digest, "sha256:")
-		if a.Name == arqPrograma && ok && strings.HasPrefix(a.Link, "https://github.com/"+repositorio+"/releases/download/") {
+		if a.Name == arqPrograma && ok && linkNosso(a.Link) {
 			u.nova, u.link, u.soma, u.situacao = strings.TrimPrefix(p.Tag, "v"), a.Link, soma, ""
 		}
 	}

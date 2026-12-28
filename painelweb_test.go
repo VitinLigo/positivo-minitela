@@ -118,7 +118,7 @@ func TestDemo(t *testing.T) {
 		t.Skip()
 	}
 	c := padrao()
-	c.Tema, c.Pagina, c.RodizioPags = temaAtual, 1, []int{1, 2, 3, 4, 5, 6, 8}
+	c.Tema, c.Pagina, c.RodizioPags = temaAtual, 1, []int{1, 2, 3, 4, 11, 5, 6, 8}
 	p := painelTeste(&c)
 	http.ListenAndServe("127.0.0.1:8099", p.rotas("127.0.0.1:8099"))
 }

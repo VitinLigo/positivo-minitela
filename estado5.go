@@ -22,9 +22,10 @@ const (
 	telaImagens
 	telaMensagens
 	telaRede
+	telaCalendario // a partir da sexta versão
 )
 
-var nomesTelas = []string{"Sistema", "Música", "Relógio", "Clima", "Lembretes", "Cronômetro", "Agenda", "Imagens", "Mensagens", "Internet e disco"}
+var nomesTelas = []string{"Sistema", "Música", "Relógio", "Clima", "Lembretes", "Cronômetro", "Agenda", "Imagens", "Mensagens", "Internet e disco", "Calendário"}
 
 const (
 	relogioGrande = iota
@@ -42,6 +43,7 @@ const (
 	pgTexto      = 8
 	pgCronometro = 9
 	pgImagens    = 10
+	pgCalendario = 11
 )
 
 type Mensagem struct {
@@ -71,6 +73,20 @@ func paginaDaTela(tela uint32, e Estado, c Config) uint32 {
 		return pgTexto
 	}
 	return tela
+}
+
+var mesesInteiros = [...]string{"Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"}
+
+// mesDoCalendario põe os dias do mês em seis semanas que começam no domingo.
+// 0 é um espaço vazio; hoje é a posição do dia atual.
+func mesDoCalendario(agora time.Time) (titulo string, dias [proto.NDias]int, hoje int) {
+	ano, mes, dia := agora.Date()
+	antes := int(time.Date(ano, mes, 1, 12, 0, 0, 0, time.UTC).Weekday())
+	ultimo := time.Date(ano, mes+1, 0, 12, 0, 0, 0, time.UTC).Day()
+	for n := 1; n <= ultimo; n++ {
+		dias[antes+n-1] = n
+	}
+	return fmt.Sprintf("%s %d", mesesInteiros[mes-1], ano), dias, antes + dia - 1
 }
 
 type linha struct {
@@ -318,57 +334,40 @@ func nomeConta(v vistaCrono) string {
 	return "Cronômetro"
 }
 
-// envia5 preenche a quinta versão do visual, com as animações entre as telas.
+// envia5 preenche a quinta versão do visual. Na troca de tela, a nova aparece
+// de uma vez, e o que há nela sobe, rola ou surge até o valor de agora.
 func envia5(t *proto.Tela, e Estado, c Config, tela uint32, agora time.Time) error {
 	pagina := paginaDaTela(tela, e, c)
 	antes, sabe := t.Valor(proto.Pagina)
-	mudou := sabe && antes != pagina
-	animar := c.Animacoes && mudou && c.Brilho > 0 && !(antes == telaMusica && pagina == pgFila) && !(antes == pgFila && pagina == telaMusica)
-	luz := func(partes ...uint32) error {
-		for _, p := range partes {
-			if err := t.Numero(proto.Brilho, c.Brilho*p/100); err != nil {
-				return err
-			}
-			time.Sleep(18 * time.Millisecond)
-		}
-		return nil
+	musica := (antes == telaMusica || antes == pgFila) && (pagina == telaMusica || pagina == pgFila)
+	passos := []int{100}
+	if c.Animacoes && sabe && antes != pagina && c.Brilho > 0 && !musica {
+		passos = []int{0, 22, 42, 58, 71, 81, 89, 95, 100} // rápido no começo e suave no fim
 	}
-	if animar {
-		if err := luz(65, 35, 12, 0); err != nil {
+	for i, k := range passos {
+		if err := envia5Dados(t, e, c, tela, pagina, agora, k); err != nil {
 			return err
 		}
-	}
-	valor := func(k int) error { return envia5Dados(t, e, c, tela, pagina, agora, animar && k < 100, k) }
-	primeiro := 100
-	if animar {
-		primeiro = 0
-	}
-	if err := valor(primeiro); err != nil {
-		return err
-	}
-	if err := t.Numero(proto.Pagina, pagina); err != nil {
-		return err
-	}
-	if !animar {
-		return luz(100)
-	}
-	if err := luz(12, 35, 65, 100); err != nil {
-		return err
-	}
-	if pagina == telaSistema || pagina == pgCronometro {
-		// Os medidores sobem até o valor de agora.
-		for _, k := range []int{30, 55, 75, 90, 100} {
-			if err := valor(k); err != nil {
+		if i == 0 {
+			if err := t.Numero(proto.Pagina, pagina); err != nil {
 				return err
 			}
-			time.Sleep(25 * time.Millisecond)
+			if err := t.Numero(proto.Brilho, c.Brilho); err != nil {
+				return err
+			}
+		}
+		if k < 100 {
+			time.Sleep(28 * time.Millisecond)
 		}
 	}
-	return valor(100)
+	return nil
 }
 
-// envia5Dados manda os dados da tela. subida vai de 0 a 100 enquanto os medidores sobem.
-func envia5Dados(t *proto.Tela, e Estado, c Config, tela, pagina uint32, agora time.Time, _ bool, subida int) error {
+// rola devolve o algarismo d enquanto ele gira até parar no valor certo.
+func rola(d uint32, subida int) uint32 { return (d + uint32(100-subida+14)/15) % 10 }
+
+// envia5Dados manda os dados da tela. subida vai de 0 a 100 enquanto a tela entra.
+func envia5Dados(t *proto.Tela, e Estado, c Config, tela, pagina uint32, agora time.Time, subida int) error {
 	var erro error
 	num := func(r proto.Reg, v uint32) {
 		if erro == nil {
@@ -419,7 +418,7 @@ func envia5Dados(t *proto.Tela, e Estado, c Config, tela, pagina uint32, agora t
 			barra, pos, dur = s*40/m.Dur, duracao(s), duracao(m.Dur)
 			tempo = pos + " de " + dur
 		}
-		num(proto.MusicaBarra, uint32(barra))
+		num(proto.MusicaBarra, uint32(barra*subida/100))
 		txt(proto.MusicPos, pos)
 		txt(proto.MusicDur, dur)
 		txt(proto.MusicTmp, tempo)
@@ -454,14 +453,14 @@ func envia5Dados(t *proto.Tela, e Estado, c Config, tela, pagina uint32, agora t
 		num(proto.MusicaToca, alvo)
 	case telaRelogio, pgAnel, pgCartoes:
 		for i, d := range agora.Format("1504") {
-			num(proto.Hora1+proto.Reg(i), uint32(d-'0'))
+			num(proto.Hora1+proto.Reg(i), rola(uint32(d-'0'), subida))
 		}
 		txt(proto.DataTxt, fmt.Sprintf("%s, %d %s", dias[agora.Weekday()], agora.Day(), meses[agora.Month()-1]))
 		txt(proto.DataSem, dias[agora.Weekday()])
 		txt(proto.DataDia, fmt.Sprint(agora.Day()))
 		txt(proto.DataMes, meses[agora.Month()-1])
 		if pagina == pgAnel && erro == nil {
-			erro = t.Tracos(agora.Second()+1, 1)
+			erro = t.Tracos((agora.Second()+1)*subida/100, 1)
 		}
 	case pgTexto:
 		p := textoDaTela(tela, e, c, agora)
@@ -475,10 +474,16 @@ func envia5Dados(t *proto.Tela, e Estado, c Config, tela, pagina uint32, agora t
 					branco = p.linhas[i].s
 				}
 			}
+			if i*100 >= subida*proto.NLinhas {
+				branco, cinza = " ", " " // as linhas surgem uma depois da outra
+			}
 			txt(proto.Linha1+proto.Reg(i), branco)
 			txt(proto.Apoio1+proto.Reg(i), cinza)
 		}
 		for i, s := range p.extenso {
+			if i*100 >= subida*len(p.extenso) {
+				s = " "
+			}
 			txt(proto.Extenso1+proto.Reg(i), s)
 		}
 	case pgCronometro:
@@ -495,20 +500,38 @@ func envia5Dados(t *proto.Tela, e Estado, c Config, tela, pagina uint32, agora t
 		if erro == nil {
 			erro = t.Tracos(n*subida/100, 2)
 		}
+	case pgCalendario:
+		titulo, d, hoje := mesDoCalendario(agora)
+		txt(proto.CalTitulo, titulo)
+		if erro == nil {
+			// Os dias surgem uma semana depois da outra.
+			n := proto.NDias
+			if subida < 100 {
+				n = 7 * (subida * 6 / 100)
+			}
+			erro = t.Calendario(d, hoje, n)
+		}
 	case pgImagens:
 		num(proto.Imagem, quadroImagem(c.Gravadas, c.SegsImagem, e.Aberto))
 	}
 	if pagina == telaClima || pagina == telaRelogio || pagina == pgAnel || pagina == pgCartoes {
-		clima5(num, txt, e, c)
+		clima5(num, txt, e, c, subida)
 	}
 	return erro
 }
 
-func clima5(num func(proto.Reg, uint32), txt func(proto.Reg, string), e Estado, c Config) {
+func clima5(num func(proto.Reg, uint32), txt func(proto.Reg, string), e Estado, c Config, subida int) {
 	icones := [3]proto.Reg{proto.ClimaIcone1, proto.ClimaIcone2, proto.ClimaIcone3}
 	temps := [3]proto.Reg{proto.TempHoje, proto.Temp2, proto.Temp3}
 	p := e.Previsao
 	if p == nil || !c.Clima || len(p.Dias) < 3 {
+		aviso := " "
+		if c.Clima && c.Cidade == "" {
+			aviso = "Escolha a cidade"
+		}
+		txt(proto.Cidade, aviso)
+		txt(proto.ClimaDia2, " ")
+		txt(proto.ClimaDia3, " ")
 		for i := range icones {
 			num(icones[i], 7) // figura vazia até a previsão chegar
 			txt(temps[i], " ")
@@ -517,7 +540,7 @@ func clima5(num func(proto.Reg, uint32), txt func(proto.Reg, string), e Estado, 
 		return
 	}
 	txt(proto.Cidade, corta(p.Cidade, 16))
-	for i, v := range algarismos(p.Agora) {
+	for i, v := range algarismos(p.Agora * subida / 100) {
 		num(proto.Grau1+proto.Reg(i), v)
 	}
 	for i, d := range p.Dias[:3] {

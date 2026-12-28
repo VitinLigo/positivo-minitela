@@ -75,12 +75,12 @@ func TestLinhas(t *testing.T) {
 func TestTrocaTema(t *testing.T) {
 	c := padrao()
 	c.trocaTema(temaAtual)
-	if c.Pagina != 1 || len(c.RodizioPags) != 7 {
+	if c.Pagina != 1 || len(c.RodizioPags) != 8 {
 		t.Error(c)
 	}
 	c.Tema, c.Pagina, c.RodizioPags = "proprio3", 4, []int{2, 4}
 	c.trocaTema(temaAtual)
-	if c.Pagina != 4 || len(c.RodizioPags) != 5 {
+	if c.Pagina != 4 || len(c.RodizioPags) != 6 {
 		t.Error(c)
 	}
 }

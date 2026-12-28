@@ -9,7 +9,7 @@ import (
 )
 
 type Config struct {
-	Cidade        string    `json:"cidade"`  // vazio = usa a do app oficial
+	Cidade        string    `json:"cidade"`  // vazio = ainda não escolhida
 	Brilho        uint32    `json:"brilho"`  // 5 a 100
 	Pagina        uint32    `json:"pagina"`  // 1 a 7
 	Rodizio       bool      `json:"rodizio"` // troca de página sozinho
@@ -19,7 +19,7 @@ type Config struct {
 	Desfoque      int       `json:"desfoque_da_capa"` // 0 a 100
 	BrilhoCapa    int       `json:"brilho_da_capa"`   // 30 a 100
 	Clima         bool      `json:"clima"`
-	Tema          string    `json:"tema"`                  // o que está gravado na tela: "fabrica", ou "proprio" até "proprio5"
+	Tema          string    `json:"tema"`                  // o que está gravado na tela: "fabrica", ou "proprio" até "proprio6"
 	GravarTema    string    `json:"gravar_tema,omitempty"` // pedido de gravação, vale uma vez só
 	Relogio       int       `json:"modelo_do_relogio"`
 	Lembretes     string    `json:"lembretes"`
@@ -42,7 +42,7 @@ func padrao() Config {
 }
 
 func versaoTema(tema string) int {
-	return map[string]int{"proprio": 1, "proprio2": 2, "proprio3": 3, "proprio4": 4, "proprio5": 5}[tema]
+	return map[string]int{"proprio": 1, "proprio2": 2, "proprio3": 3, "proprio4": 4, "proprio5": 5, "proprio6": 6}[tema]
 }
 
 func (c *Config) corrige() {
@@ -79,13 +79,16 @@ func (c *Config) trocaTema(novo string) {
 	case antes == "fabrica":
 		c.Pagina, c.RodizioPags = 1, []int{1, 2, 3, 4}
 	}
-	if versaoTema(novo) == 5 && versaoTema(antes) < 5 {
+	if versaoTema(novo) >= 5 && versaoTema(antes) < 5 {
 		// Depois do Clima, os números eram de outras telas.
 		c.RodizioPags = slices.DeleteFunc(slices.Clone(c.RodizioPags), func(p int) bool { return p > telaClima })
 		c.RodizioPags = append(c.RodizioPags, telaLembretes, telaCronometro, telaImagens)
 		if c.Pagina > telaClima {
 			c.Pagina = 1
 		}
+	}
+	if versaoTema(novo) >= 6 && versaoTema(antes) < 6 {
+		c.RodizioPags = append(slices.Clone(c.RodizioPags), telaCalendario)
 	}
 	c.corrige()
 }
@@ -130,4 +133,16 @@ func (g *Guarda) Muda(f func(*Config)) {
 	f(&g.c)
 	g.c.corrige()
 	g.salva()
+}
+
+// pastaDados é onde ficam as preferências. Na primeira vez com o nome novo, traz as
+// da versão anterior.
+func pastaDados(base string) string {
+	dir := filepath.Join(base, "LigoMinitela")
+	for _, antiga := range []string{"PositivoMinitela", "MinhaMinitela"} {
+		if _, err := os.Stat(dir); os.IsNotExist(err) {
+			os.Rename(filepath.Join(base, antiga), dir)
+		}
+	}
+	return dir
 }

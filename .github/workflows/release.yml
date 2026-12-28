@@ -32,10 +32,11 @@ jobs:
         if: steps.versao.outputs.nova == 'sim'
         run: |
           go test ./...
-          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o PositivoMinitela.exe .
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o LigoMinitela.exe .
+          cp LigoMinitela.exe PositivoMinitela.exe # as versões 1.0 e 1.1 só se atualizam por este nome
       - name: Publicar
         if: steps.versao.outputs.nova == 'sim'
         env:
           GH_TOKEN: ${{ github.token }}
           V: ${{ steps.versao.outputs.v }}
-        run: gh release create "v$V" PositivoMinitela.exe --target "$GITHUB_SHA" --title "Positivo Minitela $V" --notes-file "novidades/$V.md"
+        run: gh release create "v$V" LigoMinitela.exe PositivoMinitela.exe --target "$GITHUB_SHA" --title "Ligo Minitela $V" --notes-file "novidades/$V.md"

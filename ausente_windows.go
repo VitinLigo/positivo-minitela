@@ -54,7 +54,7 @@ func (a *app) vigiaAusencia() {
 		r, _, _ := padrao.Call(h, msg, w, l)
 		return r
 	})
-	classe, _ := windows.UTF16PtrFromString("PositivoMinitelaAusencia")
+	classe, _ := windows.UTF16PtrFromString("LigoMinitelaAusencia")
 	k := struct {
 		tam, estilo              uint32
 		trata                    uintptr

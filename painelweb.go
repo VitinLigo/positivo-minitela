@@ -294,7 +294,7 @@ func poe[T any](d, s *T) {
 }
 
 const (
-	temaAtual     = "proprio5"
+	temaAtual     = "proprio6"
 	pagMusica     = 2
 	pagMusicaFila = 5 // a mesma, com as próximas ao lado; o app escolhe sozinho
 )
@@ -303,6 +303,8 @@ func nomesPaginas(tema string) []string {
 	switch tema {
 	case temaAtual:
 		return nomesTelas
+	case "proprio5":
+		return nomesTelas[:telaCalendario-1]
 	case "proprio4":
 		return nomesTelas[:4]
 	case "fabrica":

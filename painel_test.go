@@ -83,11 +83,3 @@ func TestConfigERodizio(t *testing.T) {
 		t.Error("perdeu o arquivo com erro")
 	}
 }
-
-func TestCidadeOficial(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "w.txt")
-	os.WriteFile(p, []byte("Santos|Brazil|2026-12-24\n2026-12-24|25|37|1\n"), 0o600)
-	if c, b := cidadeOficial(p); c != "Santos" || b != "Brazil" {
-		t.Error(c, b)
-	}
-}

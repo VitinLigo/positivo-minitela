@@ -19,7 +19,7 @@ var (
 	paletaJSON []byte
 	//go:embed tema/paleta5.json
 	paleta5JSON []byte
-	paletas     = map[int]paleta{4: lePaleta(paletaJSON, proto.NCores), 5: lePaleta(paleta5JSON, proto.NCores5)}
+	paletas     = map[int]paleta{4: lePaleta(paletaJSON, proto.NCores), 5: lePaleta(paleta5JSON, proto.NCores5), 6: lePaleta(paleta5JSON, proto.NCores5)}
 	// Sem capa, um degradê discreto de cinza para preto.
 	capaPadrao = [2][3]float64{{52, 52, 62}, {4, 4, 6}}
 )

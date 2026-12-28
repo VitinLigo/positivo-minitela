@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"runtime"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -11,8 +12,12 @@ import (
 // O botão da minitela chega ao Windows como F19 (ou F16, em outro modelo da linha).
 var teclasMinitela = map[uintptr]string{0x82: "F19", 0x7F: "F16"}
 
+// segurar é quanto tempo o botão precisa ficar apertado para abrir a janela.
+const segurar = 600 * time.Millisecond
+
 // ouveBotao pede ao Windows só essas duas teclas; o resto do teclado não passa por aqui.
-func ouveBotao(aperto func()) {
+// Um toque chama aperto; manter pressionado chama segura.
+func ouveBotao(aperto, segura func()) {
 	runtime.LockOSThread()
 	u := windows.NewLazySystemDLL("user32.dll")
 	registra, espera := u.NewProc("RegisterHotKey"), u.NewProc("GetMessageW")
@@ -30,17 +35,34 @@ func ouveBotao(aperto func()) {
 		x, y      int32
 		reservado uint32
 	}
-	primeiro := true
+	estado := u.NewProc("GetAsyncKeyState")
+	apertado := func(vk uintptr) bool {
+		r, _, _ := estado.Call(vk)
+		return r&0x8000 != 0
+	}
+	avisos := 6 // só os primeiros toques vão para o registro
 	for {
 		if r, _, _ := espera.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0); int32(r) <= 0 {
 			return
 		}
 		if m.msg == 0x0312 { // WM_HOTKEY
-			if primeiro {
-				log.Printf("botão da minitela funcionando (%s)", teclasMinitela[m.w])
-				primeiro = false
+			ini := time.Now()
+			for apertado(m.w) && time.Since(ini) < segurar {
+				time.Sleep(10 * time.Millisecond)
 			}
-			aperto()
+			d := time.Since(ini)
+			if avisos > 0 {
+				avisos--
+				log.Printf("botão da minitela (%s): %d ms", teclasMinitela[m.w], d.Milliseconds())
+			}
+			if d < segurar {
+				aperto()
+				continue
+			}
+			segura()
+			for apertado(m.w) && time.Since(ini) < 10*time.Second {
+				time.Sleep(20 * time.Millisecond)
+			}
 		}
 	}
 }

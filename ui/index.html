@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Positivo Minitela by @VitinLigo_</title>
+<title>Ligo Minitela by @VitinLigo_</title>
 <style>
 @font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:100 900}
 @font-face{font-family:Nomes;src:url(geist-mono.woff2) format("woff2");font-weight:600}
@@ -15,8 +15,7 @@ button{border:0;background:none;cursor:pointer}
 [hidden]{display:none!important}
 .lado{padding:28px 24px 24px;display:flex;flex-direction:column;align-items:center;gap:18px}
 .tela{background:#000;border-radius:40px;padding:10px;box-shadow:0 0 0 1.5px #48484a,0 0 90px color-mix(in srgb,var(--tom,#000) 28%,transparent);transition:box-shadow .5s}
-canvas{display:block;width:260px;height:260px;border-radius:31px;transition:opacity .12s}
-canvas.some{opacity:0}
+canvas{display:block;width:260px;height:260px;border-radius:31px}
 .troca{display:flex;align-items:center;width:100%;justify-content:space-between}
 .troca b{font-weight:700;font-size:19px;letter-spacing:-.01em}
 .troca button{width:40px;height:40px;border-radius:50%;background:var(--cartao);display:grid;place-items:center}
@@ -142,7 +141,7 @@ dialog div{display:flex;gap:10px;justify-content:flex-end}
   <section data-pag="sobre" hidden>
     <div class="grupo">
       <div class="linha"><span>Versão <span id="versao"></span><small id="versaoTxt" role="status"></small></span><button class="botao" id="procurar">Procurar atualização</button></div>
-      <div class="linha"><span>Criado por @VitinLigo_<small>App não oficial, sem vínculo com a Positivo</small></span><span class="valor"><button class="botao" id="tiktok">TikTok</button><button class="botao" id="github">GitHub</button></span></div>
+      <div class="linha"><span>Criado por @VitinLigo_<small>Feito para a minitela do Positivo Vision R15M, sem vínculo com a Positivo</small></span><span class="valor"><button class="botao" id="tiktok">TikTok</button><button class="botao" id="github">GitHub</button></span></div>
       <div class="linha">Passo a passo inicial<button class="botao" id="verGuia">Ver de novo</button></div>
     </div>
   </section>
@@ -159,7 +158,7 @@ dialog div{display:flex;gap:10px;justify-content:flex-end}
     <button aria-label="Grande"><span class="a">17<br><em>42</em></span></button><button aria-label="Anel de segundos"><span class="b">17:42</span></button><button aria-label="Cartões"><span class="c"><span>17</span><span>42</span></span></button><button aria-label="Por extenso"><span class="d">Dezessete<br>e quarenta<br>e dois</span></button></div></div>
   <div data-o="4">
     <label class="linha">Mostrar a previsão<input type="checkbox" class="chave" data-c="clima"></label>
-    <label class="linha" data-se="clima"><span>Cidade<small id="cidadeAgora"></small></span><input class="campo" data-c="cidade" maxlength="60" placeholder="Igual à do app oficial" spellcheck="false"></label>
+    <label class="linha" data-se="clima"><span>Cidade<small id="cidadeAgora"></small></span><input class="campo" data-c="cidade" maxlength="60" placeholder="Digite a sua cidade" spellcheck="false"></label>
   </div>
   <div data-o="5"><div class="linha pe"><textarea class="campo" data-c="lembretes" maxlength="600" aria-label="Lembretes" placeholder="Escreva aqui o que quer lembrar"></textarea><small style="margin-top:6px">Cabem 7 linhas de 22 letras na minitela</small></div></div>
   <div data-o="6" style="--c:var(--laranja)">
@@ -196,20 +195,20 @@ const api=(c,b)=>pede(c,b?'POST':'GET',b&&JSON.stringify(b)).then(r=>r.json())
 let E=null,mexendo=0
 const muda=async b=>{mexendo=Date.now();try{recebe(await api('config',b))}catch(e){aviso(e)}}
 const acao=async(a,v)=>{try{recebe(await api('acao',{acao:a,valor:v}))}catch(e){aviso(e)}}
-const aviso=()=>{const s=$('#situacao');s.className='situacao mal';s.lastElementChild.textContent='O programa não está respondendo. Abra o Positivo Minitela de novo.'}
+const aviso=()=>{const s=$('#situacao');s.className='situacao mal';s.lastElementChild.textContent='O programa não está respondendo. Abra o Ligo Minitela de novo.'}
 
 // ---- telas: cor, desenho e ajustes de cada uma
 const D=(...p)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p.map(d=>`<path d="${d}"/>`).join('')+'</svg>'
 const TELAS={1:['rosa',D('M4 17a8.5 8.5 0 1 1 16 0','M12 14l4-5')],2:['roxo',D('M9 18V6l10-2v12','M9 18a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0','M19 16a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0')],
 3:['rosa',D('M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18','M12 7v5l3 2')],4:['ciano',D('M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7')],5:['amarelo',D('M6 3h12v18H6z','M9 8h6','M9 12h6','M9 16h3')],
 6:['laranja',D('M12 6a7.5 7.5 0 1 0 0 15a7.5 7.5 0 0 0 0-15','M12 10v4','M10 2h4')],7:['rosa',D('M4 6h16v14H4z','M4 10h16','M8 3v4','M16 3v4')],8:['azul',D('M4 5h16v14H4z','M4 16l5-5l4 4l3-3l4 4','M15 9h.01')],
-9:['verde',D('M4 20l1.5-4A8 8 0 1 1 8.500 18.800z')],10:['ciano',D('M7 4v14','M3.500 14.500L7 18l3.500-3.500','M17 20V6','M13.500 9.500L17 6l3.500 3.500')]}
+9:['verde',D('M4 20l1.5-4A8 8 0 1 1 8.500 18.800z')],10:['ciano',D('M7 4v14','M3.500 14.500L7 18l3.500-3.500','M17 20V6','M13.500 9.500L17 6l3.500 3.500')],11:['rosa',D('M4 5h16v15H4z','M4 9h16','M8 13h.01','M12 13h.01','M16 13h.01','M8 16.500h.01','M12 16.500h.01')]}
 const PADRAO=['verde',D('M4 5h16v14H4z')]
 let aberta=0
 const ligadas=()=>E.config.paginas_do_rodizio
 function poeOrdem(l){muda({paginas_do_rodizio:l})}
 function montaTelas(){
-  const g=$('#telas'),on=ligadas(),todas=[...on,...E.paginas.map((_,i)=>i+1).filter(i=>!on.includes(i))],novo=E.tema=='proprio5'
+  const g=$('#telas'),on=ligadas(),todas=[...on,...E.paginas.map((_,i)=>i+1).filter(i=>!on.includes(i))],novo=/^proprio[56]$/.test(E.tema)
   const marca=todas.join()+'|'+on.length+'|'+aberta+'|'+E.tema
   if(g.dataset.m==marca)return
   const foco=document.activeElement?.dataset?.f;g.dataset.m=marca
@@ -277,8 +276,8 @@ const guia=$('#guia')
 function mostraGuia(){
   if(passo<0)return
   const n=E,ok=n.conectado,feito=n.atual,v=guia.querySelector('.vivo')
-  const P=[['Bem-vindo ao Positivo Minitela','Em três passos a tela pequena do seu notebook passa a mostrar música, relógio, clima, lembretes e o que mais você quiser.','Começar',0],
-    ['Feche o app oficial','A minitela só aceita um programa por vez. Se o app da Positivo estiver aberto, feche a janela dele e saia também pelo ícone perto do relógio do Windows.','Continuar',!ok],
+  const P=[['Bem-vindo ao Ligo Minitela','Em três passos a tela pequena do seu notebook passa a mostrar música, relógio, clima, lembretes e o que mais você quiser.','Começar',0],
+    ['Feche o app oficial','A minitela só aceita um programa por vez. Se o app oficial estiver aberto, feche a janela dele e saia também pelo ícone perto do relógio do Windows.','Continuar',!ok],
     ['Grave o visual novo','Ele troca as telas de fábrica pelas deste app. Leva cerca de 30 segundos: deixe o notebook na tomada e não desligue. Se a gravação for interrompida, a minitela pode travar.',feito?'Continuar':'Gravar',n.gravando||!ok&&!feito],
     ['Tudo pronto','Aperte o botão da minitela no teclado para passar de tela. Aqui na janela você liga, desliga e muda a ordem das telas. O app continua funcionando no ícone perto do relógio.','Usar a minitela',0]][passo]
   guia.querySelector('h3').textContent=P[0];guia.querySelector('p').textContent=P[1];$('#gVai').textContent=P[2];$('#gVai').disabled=!!P[3]
@@ -293,7 +292,8 @@ $('#gVai').onclick=()=>{if(passo==3)return fimGuia();if(passo==2&&!E.atual)retur
 
 function recebe(n){
   const antes=E;E=n;const c=n.config,livre=Date.now()-mexendo>1200||!antes
-  if(antes&&antes.pagina!=n.pagina&&c.animacoes){cv.classList.add('some');setTimeout(()=>{cena=n.pagina;entrada=performance.now();cv.classList.remove('some')},120)}else if(!cv.classList.contains('some'))cena=n.pagina
+  if(antes&&antes.pagina!=n.pagina)entrada=performance.now()
+  cena=n.pagina
   $('#nome').textContent=n.paginas[n.pagina-1]
   const s=$('#situacao');s.className='situacao '+(n.conectado?'ok':'mal');s.lastElementChild.textContent=n.situacao
   if(livre)document.querySelectorAll('[data-c]').forEach(i=>{
@@ -304,7 +304,7 @@ function recebe(n){
   document.querySelectorAll('[data-se]').forEach(l=>{const f=!c[l.dataset.se];l.classList.toggle('fora',f);l.querySelector('input,select').disabled=f})
   $('#inicio').checked=n.inicio;$('#pausa').checked=n.pausado
   $('#fabrica').disabled=!n.fabrica||n.gravando||n.tema=='fabrica';$('#fabricaTxt').textContent=n.tema=='fabrica'?'É o que está na minitela':n.fabrica?'Para usar o app oficial de novo':'Precisa do app oficial instalado'
-  $('#cidadeAgora').textContent=n.previsao?'Mostrando '+n.previsao.Cidade:c.clima?'Ainda sem previsão':''
+  $('#cidadeAgora').textContent=n.previsao?'Mostrando '+n.previsao.Cidade:c.clima?c.cidade?'Procurando a previsão':'Sem ela, o clima fica vazio':''
   $('#preparo').hidden=n.atual;$('#gravar').disabled=n.gravando
   $('#preparoNome').textContent=n.tema=='fabrica'?'Falta preparar a minitela':'Há um visual novo para a minitela'
   $('#preparoTxt').textContent=n.gravando?n.situacao:n.tema=='fabrica'?'Grava as telas deste app nela. É só desta vez.':'Traz as telas novas desta versão.'
@@ -350,6 +350,9 @@ function capa(m){
 
 
 
+
+
+
 let cena=1,entrada=0
 const bico=k=>{x.fillStyle='#fff';x.beginPath();for(const[a,z]of[[[[-7.5,-9],[-2,-9],[-2,9],[-7.5,9]],[[-5,-9],[2.5,-4.5],[2.5,4.5],[-5,9]]],[[[2,-9],[7.5,-9],[7.5,9],[2,9]],[[2.4,-4.56],[10,0],[10,0],[2.4,4.56]]]])a.forEach((p,i)=>x[i?'lineTo':'moveTo'](p[0]+(z[i][0]-p[0])*k,p[1]+(z[i][1]-p[1])*k)),x.closePath();x.fill()}
 let mor=0
@@ -361,7 +364,7 @@ function avisinho(X,Y){
 function desenha(){
   requestAnimationFrame(desenha);if(!E)return
   const e=E.estado,h=new Date(),hm=dois(h.getHours())+':'+dois(h.getMinutes()),hora=dois(h.getDate())+'/'+dois(h.getMonth()+1)+'  '+hm,pc=v=>v<0?'--':Math.min(v,100)+'%',P=E.previsao?.Dias
-  const sobe=E.config.animacoes?1-Math.pow(1-Math.min(1,(performance.now()-entrada)/500),3):1,novo=E.tema=='proprio5',m=E.musica,seg=s=>(s/60|0)+':'+dois(s%60)
+  const sobe=E.config.animacoes?1-Math.pow(1-Math.min(1,(performance.now()-entrada)/500),3):1,novo=/^proprio[56]$/.test(E.tema),m=E.musica,seg=s=>(s/60|0)+':'+dois(s%60)
   x.setTransform(520/240,0,0,520/240,0,0);x.fillStyle='#000';x.fillRect(0,0,240,240)
   const DS=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'],MS=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'],data=DS[h.getDay()]+', '+h.getDate()+' '+MS[h.getMonth()]
   const dia=d=>{const z=new Date(d.Data);return DS[z.getUTCDay()].slice(0,3)+' '+dois(z.getUTCDate())},agora=E.previsao?.Agora+'°'
@@ -387,29 +390,35 @@ function desenha(){
       x.fillStyle='#ffffff3c';x.fillRect(134,48,1,172);t('A seguir',142,58,13,'#e1e1e6','left',700)
       F.forEach((s,i)=>t(s,142,76+54*(i/3|0)+15*(i%3),12.3,i%3<2?'#fff':'#bebec6','left',600,'Nomes'))
     }else{t(E.linhas[0],120,138-s,20,'#fff','center',600,'Nomes');t(E.linhas[1],120,164-s,20,'#fff','center',600,'Nomes');t(E.linhas[2],120,192-s,14,'#e1e1e6','center',600,'Nomes')}
-    const L=F?114:212;barra(14,novo?206:214,L,6,m.d?Math.min(1,m.s/m.d):0,'#fff','#fff','#ffffff46')
+    const L=F?114:212;barra(14,novo?206:214,L,6,m.d?sobe*Math.min(1,m.s/m.d):0,'#fff','#fff','#ffffff46')
     if(novo&&m.d&&F)t(seg(Math.min(m.s,m.d))+' de '+seg(m.d),14,230,12.3,'#e1e1e6','left',600,'Nomes');else if(novo&&m.d){t(seg(Math.min(m.s,m.d)),14,230,12.5,'#e1e1e6','left');t(seg(m.d),14+L,230,12.5,'#e1e1e6','right')}
   }else if(cena==3){
-    const s=dois(h.getHours())+dois(h.getMinutes()),M=novo?E.relogio:-1,pts=(Y,v=11)=>{bola(120,Y-v,4,'#fff');bola(120,Y+v,4,'#fff')},tempo=(X,Y)=>{if(P){icone(E.previsao.Icone,X,Y,36);t(agora,X+78,Y+26,23,'#fff','center')}}
+    const s=[...dois(h.getHours())+dois(h.getMinutes())].map(d=>(+d+Math.ceil((1-sobe)*6.6))%10),M=novo?E.relogio:-1,pts=(Y,v=11)=>{bola(120,Y-v,4,'#fff');bola(120,Y+v,4,'#fff')},tempo=(X,Y)=>{if(P){icone(E.previsao.Icone,X,Y,36);t(agora,X+78,Y+26,23,'#fff','center')}}
     if(M==0){for(const[i,X]of[[0,42],[1,116]]){t(s[i],X,108,122,'#fff','center',700);t(s[i+2],X,220,122,'#ff375f','center',700)}
       t(DS[h.getDay()],199,51,16,'#98989d','center',600,'Nomes');t(h.getDate(),199,82,24,'#fff','center');t(MS[h.getMonth()],199,105,16,'#98989d','center',600,'Nomes');avisinho(210,10);if(P){icone(E.previsao.Icone,175,136,48);t(agora,199,212,23,'#fff','center')}
-    }else if(M==1){anel(h.getSeconds()+1,'#ff375f');t(data,120,76,14,'#ff375f','center',600,'Nomes');[54,91,149,186].forEach((X,i)=>t(s[i],X,141,58,'#fff','center',700));pts(120);avisinho(110,34);tempo(72,158)
+    }else if(M==1){anel((h.getSeconds()+1)*sobe,'#ff375f');t(data,120,76,14,'#ff375f','center',600,'Nomes');[54,91,149,186].forEach((X,i)=>t(s[i],X,141,58,'#fff','center',700));pts(120);avisinho(110,34);tempo(72,158)
     }else if(M==2){t(data,120,45,20,'#fff','center',600,'Nomes');[4,58,132,186].forEach((X,i)=>{x.fillStyle='#242428';x.beginPath();x.roundRect(X,66,50,92,10);x.fill();t(s[i],X+25,138.6,74,'#fff','center',700);x.fillStyle='#000';x.fillRect(X,111,50,2)});pts(112);avisinho(110,4);tempo(66,180)
-    }else if(M==3){(E.quadro?.extenso||[]).forEach((l,i)=>t(l,120,84+32*i,20,i<3?'#fff':'#ff375f','center',600,'Nomes'));t(hm,230,28,16,'#98989d','right',500)
+    }else if(M==3){(E.quadro?.extenso||[]).forEach((l,i)=>i<sobe*4&&t(l,120,84+32*i,20,i<3?'#fff':'#ff375f','center',600,'Nomes'));t(hm,230,28,16,'#98989d','right',500)
     }else{t(data,120,44,20,'#ff375f','center',600,'Nomes');[33,84,156,207].forEach((X,i)=>t(s[i],X,141,80,'#fff','center'));pts(113,13)
       x.fillStyle='#1c1c1e';x.beginPath();x.roundRect(14,184,212,44,22);x.fill();tempo(62,188)}
   }else if(cena==4){
     const g=x.createLinearGradient(0,0,0,240);g.addColorStop(0,'#2662b2');g.addColorStop(1,'#0c2254');x.fillStyle=g;x.fillRect(0,0,240,240)
     t('Clima',14,28,18,'#fff','left',700);t(hora,230,28,16,'#c4d8f5','right',500);avisinho(96,12)
     for(const X of[14,125]){x.fillStyle='#ffffff22';x.beginPath();x.roundRect(X,140,101,90,18);x.fill()}
-    if(P){icone(E.previsao.Icone,14,42,88);t(E.previsao.Cidade.slice(0,16),170,63,14,'#c4d8f5','center',600,'Nomes');t(agora,172,118,50,'#fff','center');[14,125].forEach((X,i)=>{const d=P[i+1];icone(d.Icone,X+26,142,48);t(dia(d),X+50,202,14,'#c4d8f5','center',600,'Nomes');t(d.Max+'°',X+50,221,14,'#fff','center')})}
+    if(P){icone(E.previsao.Icone,14,42,88);t(E.previsao.Cidade.slice(0,16),170,63,14,'#c4d8f5','center',600,'Nomes');t(Math.round(E.previsao.Agora*sobe)+'°',172,118,50,'#fff','center');[14,125].forEach((X,i)=>{const d=P[i+1];icone(d.Icone,X+26,142,48);t(dia(d),X+50,202,14,'#c4d8f5','center',600,'Nomes');t(d.Max+'°',X+50,221,14,'#fff','center')})}
+    else if(E.config.clima&&!E.config.cidade)t('Escolha a cidade',170,63,14,'#c4d8f5','center',600,'Nomes')
   }else if(cena==6){
     const k=E.crono,n=k.alvo?Math.ceil(k.conta*60/k.alvo):k.conta%60,s=dois(Math.min(99,k.conta/60|0))+dois(k.conta%60)
     anel(n*sobe,'#ff9f0a');t(k.acabou?'Acabou':!k.andando&&k.conta&&k.conta!=k.alvo?'Pausado':k.alvo&&(k.andando||k.conta)?'Foco':'Cronômetro',120,74,14,'#ff9f0a','center',600,'Nomes');[54,91,149,186].forEach((X,i)=>t(s[i],X,141,58,'#fff','center',700));bola(120,109,4,'#fff');bola(120,131,4,'#fff')
+  }else if(cena==11){
+    const ini=new Date(h.getFullYear(),h.getMonth(),1).getDay(),fim=new Date(h.getFullYear(),h.getMonth()+1,0).getDate(),nome=h.toLocaleDateString('pt-BR',{month:'long'})
+    t(nome[0].toUpperCase()+nome.slice(1)+' '+h.getFullYear(),14,28,16,'#ff375f','left',600,'Nomes');t(hm,230,28,16,'#98989d','right',500);avisinho(152,12)
+    ;[...'DSTQQSS'].forEach((s,i)=>t(s,30+30*i,54.5,12,i%6?'#c7c7cc':'#98989d','center',700))
+    for(let n=1;n<=fim;n++){const p=ini+n-1,c=p%7,l=p/7|0,X=30+30*c,Y=78+28*l;if(l>=sobe*6)break;if(n==h.getDate())bola(X,Y,14,'#ff375f');t(n,X,Y+5.4,15,n==h.getDate()||c%6?'#fff':'#98989d','center')}
   }else if(E.quadro){
     const q=E.quadro,c=[['',''],['Lembretes','#ffd60a'],['Agenda','#ff375f'],['Mensagens','#30d158'],['Rede e disco','#64d2ff']][q.cabeca]||['','']
     t(c[0],14,28,18,c[1],'left',700);t(hm,230,28,16,'#98989d','right',500)
-    ;(q.linhas||[]).forEach((l,i)=>t(l.t,12,61+27*i,16,l.a?'#98989d':'#fff','left',600,'Nomes'))
+    ;(q.linhas||[]).forEach((l,i)=>i<sobe*7&&t(l.t,12,61+27*i,16,l.a?'#98989d':'#fff','left',600,'Nomes'))
   }else if(cena==8){const i=E.imagem_agora&&foto(E.imagem_agora).img;if(i&&i.complete&&i.naturalWidth){const l=Math.min(i.naturalWidth,i.naturalHeight);x.drawImage(i,(i.naturalWidth-l)/2,(i.naturalHeight-l)/2,l,l,0,0,240,240)}}
 }
 document.fonts.load('600 20px Nomes');document.fonts.load('600 20px Inter')

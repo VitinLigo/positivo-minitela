@@ -73,7 +73,7 @@ func (j *janelaConfig) fecha() {
 func mostraJanela() {
 	runtime.LockOSThread()
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
-		DataPath:      filepath.Join(os.Getenv("LOCALAPPDATA"), "PositivoMinitela", "janela"),
+		DataPath:      filepath.Join(os.Getenv("LOCALAPPDATA"), "LigoMinitela", "janela"),
 		AutoFocus:     true,
 		WindowOptions: webview2.WindowOptions{Title: titulo, Width: 980, Height: 720, IconId: 1, Center: true},
 	})

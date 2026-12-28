@@ -7,6 +7,8 @@ import (
 	"image/gif"
 	"image/png"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -27,7 +29,7 @@ func TestTelas5(t *testing.T) {
 	c.corrige()
 	m := &mudo{regs: map[uint16]bool{}}
 	tela := proto.Nova(m)
-	tela.Tema = 5
+	tela.Tema = 6
 	for r := 0; r < nRelogios; r++ {
 		c.Relogio = r
 		for n := range nomesTelas {
@@ -49,10 +51,72 @@ func TestTelas5(t *testing.T) {
 			}
 		}
 	}
-	for _, r := range []uint16{1330, 1331, 1337, 1340, 1353, 1354, 1360, 1370, 1400, 1448, 1500, 1580} {
+	for _, r := range []uint16{1330, 1331, 1337, 1340, 1353, 1354, 1360, 1370, 1400, 1448, 1500, 1580, 1365, 1600, 1632, 1650, 1682} {
 		if !m.regs[r] {
 			t.Errorf("faltou %d", r)
 		}
+	}
+}
+
+func TestCalendario(t *testing.T) {
+	for data, quer := range map[string][4]int{ // posições do primeiro dia, do último e de hoje
+		"2026-12-27": {5, 2, 32, 28}, "2026-02-01": {9, 0, 27, 0}, "2028-02-29": {9, 2, 30, 30}, "2026-08-31": {6, 6, 36, 36}, "2027-05-31": {4, 6, 36, 36},
+	} {
+		d, _ := time.ParseInLocation("2006-01-02", data, time.Local)
+		titulo, dias, hoje := mesDoCalendario(d)
+		if hoje != quer[3] || dias[hoje] != d.Day() || dias[quer[1]] != 1 || slices.Max(dias[:]) != dias[quer[2]] || quer[2] < 41 && dias[quer[2]+1] != 0 {
+			t.Error(data, titulo, dias, hoje)
+		}
+	}
+	if titulo, _, _ := mesDoCalendario(time.Date(2027, 1, 1, 0, 0, 0, 0, time.Local)); titulo != "Janeiro 2027" {
+		t.Error(titulo)
+	}
+}
+
+func TestPastaDados(t *testing.T) {
+	base := t.TempDir()
+	velha := filepath.Join(base, "PositivoMinitela")
+	os.Mkdir(velha, 0o700)
+	os.WriteFile(filepath.Join(velha, "config.json"), []byte("{}"), 0o600)
+	for range 2 {
+		if _, err := os.Stat(filepath.Join(pastaDados(base), "config.json")); err != nil {
+			t.Fatal("as preferências não vieram junto")
+		}
+	}
+}
+
+func TestLinkNosso(t *testing.T) {
+	for l, quer := range map[string]bool{
+		siteCodigo + "/releases/download/v1.4.0/LigoMinitela.exe":                                  true,
+		"https://github.com/VitinLigo/positivo-minitela/releases/download/v1.3.0/LigoMinitela.exe": true,
+		"https://github.com/outro/ligo-minitela/releases/download/v1.4.0/LigoMinitela.exe":         false,
+	} {
+		if linkNosso(l) != quer {
+			t.Error(l)
+		}
+	}
+}
+
+func TestTrocaAutomaticaContinua(t *testing.T) {
+	c := padrao()
+	c.Tema, c.Rodizio, c.RodizioSegs, c.RodizioPags = temaAtual, true, 10, []int{1, 2, 3, 4}
+	agora := time.Now()
+	for _, tela := range []uint32{1, 3, 4} {
+		giro, ok := inicioDoGiro(c, tela, agora)
+		seguinte := tela%4 + 1
+		if !ok || paginaAtual(c, agora.Sub(giro)) != tela || paginaAtual(c, agora.Add(9*time.Second).Sub(giro)) != tela || paginaAtual(c, agora.Add(11*time.Second).Sub(giro)) != seguinte {
+			t.Error("a troca não continuou da tela", tela)
+		}
+	}
+	d := c
+	d.RodizioSegs = 20
+	e := c
+	e.Rodizio = false
+	if !trocaMudou(c, d) || !trocaMudou(e, c) || trocaMudou(c, c) {
+		t.Error("não percebeu a mudança na troca")
+	}
+	if _, ok := inicioDoGiro(c, telaAgenda, agora); ok {
+		t.Error("aceitou uma tela fora da troca")
 	}
 }
 

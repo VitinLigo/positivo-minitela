@@ -83,12 +83,16 @@ const (
 	Conta1   Reg = 1360 // até 1363: algarismos do cronômetro
 	ContaTxt Reg = 1364
 	Imagem   Reg = 1370
+
+	// Só a partir da sexta versão.
+	CalTitulo Reg = 1365
 )
 
 const (
 	NLinhas  = 7
+	NDias    = 42 // espaços do calendário: seis semanas
 	NTracos  = 60 // o anel de segundos
-	NImagens = 15 // figuras guardadas no visual para as imagens da pessoa
+	NImagens = 13 // figuras guardadas no visual para as imagens da pessoa
 	MaxToca  = 7  // passos entre o ícone de pausa (0) e o de tocar
 )
 
@@ -151,6 +155,14 @@ var tracos = func() (r [NTracos]Reg) {
 	return
 }()
 
+// O calendário tem dois registradores por espaço: o número e o círculo de hoje.
+var diasMes, marcasHoje = func() (d, h [NDias]Reg) {
+	for i := range d {
+		d[i], h[i] = Reg(1600+i), Reg(1650+i)
+	}
+	return
+}()
+
 // quadroVarios escreve até 16 registradores numéricos em um quadro só.
 func quadroVarios(r []Reg, v []uint32) []byte {
 	c := []byte{0x80 | byte(len(r)-1)}
@@ -184,7 +196,7 @@ var proprio4 = func() map[Reg]def {
 
 var proprio5 = func() map[Reg]def {
 	m := map[Reg]def{
-		MusicaToca: {max: MaxToca}, Aviso: {max: 2}, BatCarga: {max: 20}, BatRaio: {max: 1}, Cabeca: {max: 4}, Imagem: {max: NImagens - 1}, Pagina: {max: 10},
+		MusicaToca: {max: MaxToca}, Aviso: {max: 2}, BatCarga: {max: 20}, BatRaio: {max: 1}, Cabeca: {max: 4}, Imagem: {max: 14}, Pagina: {max: 10},
 		MusicPos: {bytes: 16}, MusicDur: {bytes: 16}, MusicTmp: {bytes: 32}, DataSem: {bytes: 32}, DataDia: {bytes: 16}, DataMes: {bytes: 32},
 		HoraTxt: {bytes: 16}, ContaTxt: {bytes: 48},
 	}
@@ -197,9 +209,14 @@ var proprio5 = func() map[Reg]def {
 	return m
 }()
 
+var proprio6 = map[Reg]def{CalTitulo: {bytes: 48}, Pagina: {max: 11}, Imagem: {max: NImagens - 1}}
+
 // regra diz o que se pode escrever em um registrador na versão do tema que está
 // na tela: 0 é o de fábrica, 1 em diante são os próprios.
 func regra(r Reg, tema int) (def, bool) {
+	if d, ok := proprio6[r]; ok && tema >= 6 {
+		return d, true
+	}
 	if d, ok := proprio5[r]; ok && tema >= 5 {
 		return d, true
 	}
@@ -426,6 +443,30 @@ func (t *Tela) Tracos(n int, cor uint32) error {
 		v[i] = cor
 	}
 	return t.grupo(tracos[:], v, 2)
+}
+
+// Calendario mostra os primeiros n espaços do mês (0 é vazio) e marca o de hoje.
+// Os números vão de 1 a 31, e de 32 a 62 são os mesmos em cinza, para o fim de semana.
+func (t *Tela) Calendario(dias [NDias]int, hoje, n int) error {
+	if t.Tema < 6 {
+		return nil
+	}
+	v, m := make([]uint32, NDias), make([]uint32, NDias)
+	for i := range min(max(n, 0), NDias) {
+		if dias[i] == 0 {
+			continue
+		}
+		v[i] = uint32(dias[i])
+		if i == hoje {
+			m[i] = 1
+		} else if i%7 == 0 || i%7 == 6 {
+			v[i] += 31
+		}
+	}
+	if err := t.grupo(diasMes[:], v, 62); err != nil {
+		return err
+	}
+	return t.grupo(marcasHoje[:], m, 1)
 }
 
 // Valor devolve o último número escrito em um registrador, se ainda valer.

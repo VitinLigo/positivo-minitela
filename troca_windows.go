@@ -20,7 +20,7 @@ func trava(nome string) (windows.Handle, bool) {
 }
 
 func nossoPrograma(exe string) bool {
-	return strings.HasPrefix(exe, "PositivoMinitela") || strings.HasPrefix(exe, "MinhaMinitela")
+	return strings.HasPrefix(exe, "LigoMinitela") || strings.HasPrefix(exe, "PositivoMinitela") || strings.HasPrefix(exe, "MinhaMinitela")
 }
 
 // fechaOutraVersao encerra uma cópia deste programa que esteja aberta na mesma

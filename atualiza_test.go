@@ -23,7 +23,7 @@ func TestMaisNova(t *testing.T) {
 func TestAtualizador(t *testing.T) {
 	prog := []byte("MZ programa")
 	h := sha256.Sum256(prog)
-	soma, link := hex.EncodeToString(h[:]), "https://github.com/"+repositorio+"/releases/download/v9.0.0/"+arqPrograma
+	soma, link := hex.EncodeToString(h[:]), siteCodigo+"/releases/download/v9.0.0/"+arqPrograma
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/exe" {
 			w.Write(prog)

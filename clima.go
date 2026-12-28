@@ -7,8 +7,6 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"os"
-	"strings"
 	"time"
 )
 
@@ -24,20 +22,6 @@ func baixa(u string, v any) error {
 		return fmt.Errorf("Open-Meteo respondeu %d", r.StatusCode)
 	}
 	return json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(v)
-}
-
-// cidadeOficial lê a cidade que o app da Positivo já usa ("Cidade|País|data").
-func cidadeOficial(arquivo string) (cidade, pais string) {
-	b, err := os.ReadFile(arquivo)
-	if err != nil {
-		return "", ""
-	}
-	linha, _, _ := strings.Cut(string(b), "\n")
-	p := strings.Split(strings.TrimSpace(linha), "|")
-	if len(p) < 2 {
-		return "", ""
-	}
-	return p[0], p[1]
 }
 
 // icone converte o código WMO para a figura do tema:
@@ -66,25 +50,25 @@ func iconeAgora(wmo, dia int) uint32 {
 	return i
 }
 
-func buscaClima(cidade, pais string) (*Previsao, error) {
+func buscaClima(cidade string) (*Previsao, error) {
 	var g struct {
 		Results []struct {
 			Name      string
-			Country   string
+			Country   string `json:"country_code"`
 			Latitude  float64
 			Longitude float64
 		}
 	}
-	// Em inglês porque o app oficial guarda o nome do país em inglês.
-	if err := baixa("https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&name="+url.QueryEscape(cidade), &g); err != nil {
+	if err := baixa("https://geocoding-api.open-meteo.com/v1/search?count=10&language=pt&name="+url.QueryEscape(cidade), &g); err != nil {
 		return nil, err
 	}
 	if len(g.Results) == 0 {
 		return nil, fmt.Errorf("cidade não encontrada: %s", cidade)
 	}
+	// Entre cidades de mesmo nome, fica a do Brasil.
 	l := g.Results[0]
 	for _, r := range g.Results {
-		if pais != "" && strings.EqualFold(r.Country, pais) {
+		if r.Country == "BR" {
 			l = r
 			break
 		}
@@ -110,7 +94,7 @@ func buscaClima(cidade, pais string) (*Previsao, error) {
 	if f.Current.Temp == nil || len(d.Time) < 3 || len(d.Code) < 3 || len(d.Min) < 3 || len(d.Max) < 3 {
 		return nil, fmt.Errorf("previsão incompleta")
 	}
-	p := &Previsao{Cidade: cidade, Agora: int(math.Round(*f.Current.Temp)), Icone: iconeAgora(f.Current.Code, f.Current.Dia)}
+	p := &Previsao{Cidade: l.Name, Agora: int(math.Round(*f.Current.Temp)), Icone: iconeAgora(f.Current.Code, f.Current.Dia)}
 	for i := range 3 {
 		t, err := time.Parse("2006-01-02", d.Time[i])
 		if err != nil {

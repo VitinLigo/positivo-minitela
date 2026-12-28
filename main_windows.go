@@ -1,4 +1,4 @@
-// Positivo Minitela by @VitinLigo_: app não oficial para a minitela do Positivo Vision R15M.
+// Ligo Minitela by @VitinLigo_: app independente para a minitela do Positivo Vision R15M.
 package main
 
 import (
@@ -26,10 +26,12 @@ import (
 var iconeApp []byte
 
 const (
-	nome       = "Positivo Minitela"
-	titulo     = nome + " by @VitinLigo_"
-	nomeAntigo = "Minha Minitela" // até a versão 0.4
+	nome   = "Ligo Minitela"
+	titulo = nome + " by @VitinLigo_"
 )
+
+// nomesAntigos são os que o app usou até as versões 1.2 e 0.4.
+var nomesAntigos = []string{"Positivo Minitela", "Minha Minitela"}
 
 func itoa(n uint32) string { return strconv.FormatUint(uint64(n), 10) }
 
@@ -55,7 +57,7 @@ type app struct {
 	acorda             chan struct{}
 	sair               chan struct{}
 	saiu               chan struct{}
-	inicio             time.Time
+	inicio, giro       time.Time // giro conta o tempo da troca automática
 	pausado            bool
 	pedido             string // tema a gravar
 	gravando           bool
@@ -127,17 +129,12 @@ func (a *app) coleta() {
 }
 
 func (a *app) clima() {
-	oficial := filepath.Join(os.Getenv("LOCALAPPDATA"), pastaOficial, `Minitela\weather_data.txt`)
 	for {
 		espera := 20 * time.Minute
 		if c := a.cfg.Le(); c.Clima {
-			cidade, pais := c.Cidade, ""
-			if cidade == "" {
-				cidade, pais = cidadeOficial(oficial)
-			}
-			if cidade == "" {
-				log.Print("clima: preencha \"cidade\" no arquivo de configuração")
-			} else if p, err := buscaClima(cidade, pais); err != nil {
+			if c.Cidade == "" {
+				a.muda(func(e *Estado) { e.Previsao = nil })
+			} else if p, err := buscaClima(c.Cidade); err != nil {
 				log.Printf("clima: %v", err)
 				espera = 5 * time.Minute
 			} else {
@@ -257,7 +254,7 @@ func (a *app) roda() {
 					completo = time.Now()
 				}
 				c := a.cfg.Le()
-				pag := paginaAtual(c, time.Since(a.inicio))
+				pag := paginaAtual(c, a.desdeGiro())
 				fora := c.ApagaFora && a.fora.Fora()
 				if fora {
 					c.Brilho = 0
@@ -395,7 +392,7 @@ func (a *app) vista() Vista {
 	}
 	v.preenche(e, c)
 	v.Spotify, v.Versao = a.spotify.Vista(), a.novidade.Vista(c.Adiada)
-	v.Pagina, v.Inicio = paginaAtual(c, time.Since(a.inicio)), iniciaComWindows()
+	v.Pagina, v.Inicio = paginaAtual(c, a.desdeGiro()), iniciaComWindows()
 	v.preencheTela(e, c, time.Now())
 	_, err := os.Stat(arquivoFabrica())
 	v.Fabrica = err == nil
@@ -405,8 +402,20 @@ func (a *app) vista() Vista {
 
 func (a *app) mudaConfig(b []byte) error {
 	antes := a.cfg.Le()
+	tela := paginaAtual(antes, a.desdeGiro())
 	var err error
 	a.cfg.Muda(func(c *Config) { err = c.aplica(b) })
+	if d := a.cfg.Le(); trocaMudou(antes, d) {
+		// Ligar, desligar ou ajustar a troca não muda a tela que está à vista.
+		a.cfg.Muda(func(c *Config) { c.Pagina = tela })
+		t, ok := inicioDoGiro(d, tela, time.Now())
+		if !ok {
+			t = time.Now() // ela saiu da troca, que recomeça pela primeira
+		}
+		a.mu.Lock()
+		a.giro = t
+		a.mu.Unlock()
+	}
 	if d := a.cfg.Le(); d.Cidade != antes.Cidade || d.Clima != antes.Clima {
 		select {
 		case a.climaJa <- struct{}{}:
@@ -459,7 +468,7 @@ func (a *app) acao(q, valor string) error {
 	case "tiktok":
 		return abreSite("https://www.tiktok.com/@vitinligo_")
 	case "github":
-		return abreSite("https://github.com/" + repositorio)
+		return abreSite(siteAntigo) // o GitHub leva deste endereço ao atual
 	case "procurar":
 		a.cfg.Muda(func(c *Config) { c.Adiada = "" })
 		a.novidade.procura()
@@ -474,8 +483,7 @@ func (a *app) acao(q, valor string) error {
 		if err != nil {
 			return errors.New("tela desconhecida")
 		}
-		a.cfg.Muda(func(c *Config) { c.Pagina, c.Rodizio = uint32(max(n, 1)), false })
-		a.menuAtualiza()
+		a.mostra(uint32(max(n, 1)))
 	case "crono":
 		a.crono.Alterna(time.Now())
 		a.cutuca()
@@ -524,11 +532,33 @@ func (a *app) novaImagem(nome string, b []byte) error {
 func (a *app) botao() { a.passa(1) }
 
 func (a *app) passa(passo int) {
+	c := a.cfg.Le()
+	a.mostra(proxima(telasPossiveis(c), paginaAtual(c, a.desdeGiro()), passo))
+}
+
+// mostra vai para uma tela. Com a troca automática ligada, ela continua dali.
+func (a *app) mostra(tela uint32) {
 	a.cfg.Muda(func(c *Config) {
-		c.Pagina = proxima(telasPossiveis(*c), paginaAtual(*c, time.Since(a.inicio)), passo)
-		c.Rodizio = false
+		c.Pagina = tela
+		if !c.Rodizio {
+			return
+		}
+		if t, ok := inicioDoGiro(*c, tela, time.Now()); ok {
+			a.mu.Lock()
+			a.giro = t
+			a.mu.Unlock()
+		} else {
+			c.Rodizio = false // a tela escolhida não faz parte da troca
+		}
 	})
 	a.menuAtualiza()
+}
+
+// desdeGiro é há quanto tempo a troca automática começou.
+func (a *app) desdeGiro() time.Duration {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return time.Since(a.giro)
 }
 
 // pastaOficial guarda os dados do app da Positivo.
@@ -553,9 +583,12 @@ func trocaInicio() {
 		return
 	}
 	defer k.Close()
-	if _, _, err := k.GetStringValue(nomeAntigo); err == nil && defineInicio(true) == nil {
-		k.DeleteValue(nomeAntigo)
+	for _, antigo := range nomesAntigos {
+		if _, _, err := k.GetStringValue(antigo); err == nil && defineInicio(true) == nil {
+			k.DeleteValue(antigo)
+		}
 	}
+
 }
 
 func defineInicio(liga bool) error {
@@ -625,7 +658,7 @@ func (a *app) menu() {
 	go a.vigiaAusencia()
 	go a.roda()
 	go ouveChamado(a.janela.abre)
-	go ouveBotao(a.botao)
+	go ouveBotao(a.botao, a.janela.abre)
 	go escuta(&a.som, a.animando.Load)
 	go func() {
 		for {
@@ -683,10 +716,7 @@ func main() {
 	if err != nil {
 		base = os.TempDir()
 	}
-	dir := filepath.Join(base, "PositivoMinitela")
-	if _, err := os.Stat(dir); os.IsNotExist(err) {
-		os.Rename(filepath.Join(base, "MinhaMinitela"), dir) // traz as preferências da versão antiga
-	}
+	dir := pastaDados(base)
 	// Modo portátil: com um config.json ao lado do programa, tudo fica nessa pasta.
 	if exe, err := os.Executable(); err == nil {
 		if _, err := os.Stat(filepath.Join(filepath.Dir(exe), "config.json")); err == nil {
@@ -702,7 +732,7 @@ func main() {
 	if f, err := os.OpenFile(arq, modo, 0o600); err == nil {
 		log.SetOutput(f)
 	}
-	a := &app{cfg: abreConfig(dir), dir: dir, inicio: time.Now(), acorda: make(chan struct{}, 1), climaJa: make(chan struct{}, 1), agendaJa: make(chan struct{}, 1),
+	a := &app{cfg: abreConfig(dir), dir: dir, inicio: time.Now(), giro: time.Now(), acorda: make(chan struct{}, 1), climaJa: make(chan struct{}, 1), agendaJa: make(chan struct{}, 1),
 		sair: make(chan struct{}), saiu: make(chan struct{}), estado: Estado{CPU: -1, GPU: -1, RAM: -1, Bateria: -1, TempCPU: -1, TempGPU: -1}}
 	if t := a.cfg.Le().GravarTema; t != "" {
 		// Apaga o pedido antes de começar, para nunca repetir a gravação sozinho.
@@ -714,7 +744,7 @@ func main() {
 	limpaAntigo()
 	trocaInicio()
 	log.Printf("versão %s", versao)
-	a.novidade = &atualizador{site: "https://api.github.com/repos/" + repositorio + "/releases/latest"}
+	a.novidade = &atualizador{site: siteVersao}
 	a.spotify = novoSpotify(filepath.Join(dir, "spotify.json"), cifra, decifra)
 	a.web = painelWeb{vista: a.vista, muda: a.mudaConfig, acao: a.acao, poe: a.novaImagem, pega: func(id string) ([]byte, error) { return leImagem(a.dir, id) }}
 	if err := a.web.abre(); err != nil {

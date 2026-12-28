@@ -1,11 +1,12 @@
-# Positivo Minitela by @VitinLigo_
+# Ligo Minitela
 
-App não oficial e gratuito para a minitela do notebook Positivo Vision R15M. Você escolhe as telas e a ordem delas:
+App independente e gratuito, feito para a minitela do notebook Positivo Vision R15M. Você escolhe as telas e a ordem delas:
 
 - **Sistema:** uso e temperatura do processador e da placa de vídeo, memória e bateria.
 - **Música:** capa no fundo, barrinhas que seguem o som, tempo e as próximas da fila do Spotify.
 - **Relógio:** quatro modelos.
 - **Clima:** agora e os próximos dois dias.
+- **Calendário:** o mês inteiro, com o dia de hoje marcado.
 - **Lembretes, cronômetro e agenda.**
 - **Imagens:** suas fotos e GIFs.
 - **Internet e disco**, e **mensagens do WhatsApp** (experimental, pode não funcionar): só se você ligar.
@@ -19,14 +20,14 @@ Criado por [@VitinLigo_](https://www.tiktok.com/@vitinligo_).
 Testado em um R15M com Windows 11. Deve funcionar no Windows 10 a partir da versão 1809 e no R15M com outros processadores, ainda sem teste. A temperatura só aparece em computadores com vídeo AMD.
 
 ## Usar
-1. Baixe `PositivoMinitela.exe` em [Releases](https://github.com/VitinLigo/positivo-minitela/releases/latest) e guarde em uma pasta sua, como Documentos.
+1. Baixe `LigoMinitela.exe` em [Releases](../../releases/latest) e guarde em uma pasta sua, como Documentos.
 2. Feche o app oficial da minitela. Só um programa por vez consegue usar a tela.
 3. Abra o programa. O Windows pode avisar que ele é desconhecido, porque não tem assinatura digital.
 4. Siga o passo a passo da janela. Ele grava o visual na minitela, o que só precisa ser feito uma vez. Deixe o notebook na tomada.
 
-O botão da minitela no teclado passa para a próxima tela. Para voltar a usar o app oficial, grave antes o visual de fábrica, em Ajustes, "Visual de fábrica": ele é lido do app oficial, que precisa estar instalado. Essa volta ainda não foi testada em uma minitela de verdade.
+O botão da minitela no teclado passa para a próxima tela. Segurar o botão abre a janela do app. Para ver o clima, escolha a sua cidade na tela Clima. Para voltar a usar o app oficial, grave antes o visual de fábrica, em Ajustes, "Visual de fábrica": ele é lido do app oficial, que precisa estar instalado. Essa volta ainda não foi testada em uma minitela de verdade.
 
-Configuração e registro ficam em `%APPDATA%\PositivoMinitela`, ou na pasta do programa se já houver um `config.json` nela.
+Configuração e registro ficam em `%APPDATA%\LigoMinitela`, ou na pasta do programa se já houver um `config.json` nela.
 
 ![Janela de configuração do app, com dados de exemplo](imagens/janela.png)
 
@@ -34,7 +35,7 @@ Configuração e registro ficam em `%APPDATA%\PositivoMinitela`, ou na pasta do 
 O app procura versões novas neste repositório ao abrir e a cada seis horas. Quando há uma, o ícone ganha um ponto vermelho e a janela mostra "Atualizar" e "Depois". Nada é baixado sem o seu clique, e o arquivo é conferido antes da troca.
 
 ## Imagens e GIFs
-Cabem até 12, escolhidos na tela Imagens da janela. Elas ficam gravadas na própria minitela, então cada mudança pede um clique em "Gravar". Há lugar para 15 quadros no total: cada foto usa um, e os GIFs dividem o resto. Por isso, GIFs longos perdem alguns quadros.
+Cabem até 12, escolhidos na tela Imagens da janela. Elas ficam gravadas na própria minitela, então cada mudança pede um clique em "Gravar". Há lugar para 13 quadros no total: cada foto usa um, e os GIFs dividem o resto. Por isso, GIFs longos perdem alguns quadros.
 
 ## Agenda
 Cole na tela Agenda o endereço iCal da sua agenda. No Google Agenda, ele se chama "Endereço secreto no formato iCal". Quem tem esse endereço vê a sua agenda: ele fica só no `config.json` do seu computador, então não compartilhe esse arquivo.
@@ -60,7 +61,7 @@ Opcional: para ver a fila também no modo aleatório, use "Opções" na janela e
 ## Compilar
 Ao mudar a versão em `atualiza.go`, o GitHub testa, monta e publica a release sozinho, com o texto de `novidades/`.
 
-`GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags "-s -w -H windowsgui" -o PositivoMinitela.exe .`
+`GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags "-s -w -H windowsgui" -o LigoMinitela.exe .`
 
 Testes: `go test ./...`. Para ver a janela com dados de exemplo: `MINITELA_DEMO=1 go test -run Demo -timeout 0` e abra `http://127.0.0.1:8099/ui/?k=segredo`.
 

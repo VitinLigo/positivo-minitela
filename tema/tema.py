@@ -10,7 +10,7 @@ ROSA=(255,55,95);AZUL=(10,132,255);CIANO=(100,210,255);AMARELO=(255,214,10);LARA
 PRE='/project/67004c7703ad6966e4fe0d13/resources/'
 d=json.load(open(SRC+'/data.json'))
 # as três últimas páginas do projeto são do sistema e o compilador as ignora
-for p in copy.deepcopy(d['pageList'][7:]): p.pop('$$hashKey',None);p['id']=str(len(d['pageList']));d['pageList'].append(p)
+for p in copy.deepcopy([d['pageList'][7],*d['pageList'][7:]]): p.pop('$$hashKey',None);p['id']=str(len(d['pageList']));d['pageList'].append(p)
 usados={}
 @functools.cache
 def fonte(t,fam='inter',peso=600): return ImageFont.truetype(f"{FONTES}/{fam}-latin-{peso}-normal.woff",t)
@@ -75,6 +75,8 @@ tag('Cabeca',1358)
 for i in range(4): tag(f'Conta_{i+1}',1360+i)
 tag('Conta_Txt',1364,48);tag('Imagem',1370)
 for i in range(60): tag(f'Traco_{i+1}',1400+i)
+tag('Cal_Titulo',1365,48)
+for i in range(42): tag(f'Dia_{i+1}',1600+i);tag(f'Hoje_{i+1}',1650+i)
 
 # ---- peças
 def walk():
@@ -297,11 +299,23 @@ im,dr=fundo('');pontos(im,120)
 pagina(8,'Cronometro',im,anel60+quatro('Conta',90)+[texto('Conta_Txt',30,58,180,22,14,'Portuguese',LARANJA),AVI(110,34)])
 
 # ---- 10 Imagens: o app troca só os pixels destas figuras; 160 na memória, 240 na tela
-NIMG=int(os.environ.get('NIMG','15'));fig=[]
+NIMG=int(os.environ.get('NIMG','13'));fig=[]
 for k in range(NIMG):
     b=Image.new('RGBA',(160,160),(k*3+4,k*5%60,40,255));ImageDraw.Draw(b).text((80,80),f'{k+1}',font=fonte(40),fill=PAPEL+(255,),anchor='mm')
     fig.append(salva(b,f'imagem-{k}',False))
 im,dr=fundo('');pagina(9,'Imagens',im,[figura('Imagem',0,0,fig,(240,240))])
+
+# ---- 11 Calendário: 0 é vazio, 1 a 31 os dias de semana e 32 a 62 os mesmos em cinza
+num=[salva(novo(24,16),'dia-0')]
+for c in(PAPEL,FRACO):
+    for k in range(1,32):
+        b=novo(24,16);esc(ImageDraw.Draw(b),12,13.4,str(k),15,c,'ms');num.append(salva(b,f'dia-{len(num)}'))
+b=novo(28,28);ImageDraw.Draw(b).ellipse([0,0,28*S-1,28*S-1],fill=ROSA+(255,));hoje=[salva(novo(28,28),'hoje-0'),salva(b,'hoje-1')]
+b=novo(212,16)
+for i,s in enumerate('DSTQQSS'): esc(ImageDraw.Draw(b),16+30*i,12.5,s,12,FRACO if i in(0,6) else (199,199,204),'ms',700)
+sem=salva(b,'semana');im,dr=fundo('')
+pagina(10,'Calendario',im,[texto('Cal_Titulo',14,10,140,24,16,'Portuguese',ROSA,'left'),AVI(152,12),texto('Hora_Txt',170,10,64,24,17,'weather',FRACO),figura('Hoje_1',14,42,[sem,sem])]+
+  [figura(f'Hoje_{i+1}',16+30*(i%7),64+28*(i//7),hoje) for i in range(42)]+[figura(f'Dia_{i+1}',18+30*(i%7),70+28*(i//7),num) for i in range(42)])
 
 # ---- 4 Clima: a temperatura grande usa uma figura por algarismo (10 é vazio, 11 é menos)
 grau=[]
@@ -324,10 +338,10 @@ def perto(c): return min(range(len(PAL)),key=lambda k:sum((a-(b/255)**1.05*127)*
 EX_CAPA=[perto(ex.getpixel((min(239,i*T),min(239,j*T)))) for j in range(N) for i in range(N)];EX_TOM=1
 V=dict(dateHour='24/12 17:42',CPU_Nivel=5,GPU_Nivel=9,CPU_Txt='23%',GPU_Txt='47%',RAM_Nivel=13,RAM_Txt='65%',Bat_Nivel=16,Battery_Percent='82%',
  Musica_1='Nome da música',Musica_2='em duas linhas',Artista='Nome do artista',Musica_Barra=17,Musica_Toca=0,Hora_1=1,Hora_2=7,Hora_3=4,Hora_4=2,
- Data_Txt='Quinta, 24 dez',**{f'Barrinha_{i+1}':EX_TOM*13+v for i,v in enumerate([4,7,10,8,12,9,11,6,8,10,5,7,9,4,6,3])},CPU_Temp='52°',GPU_Temp='47°',**{f'Capa_{i+1}':v for i,v in enumerate(EX_CAPA)},Weather_1_Type=1,currentTemp='26°',city='São Paulo',Weather_2_Type=0,Weather_3_Type=3,Weather_2_Temp_Desc='Sex 25',Weather_3_Temp_Desc='Sáb 26',forecastTemp1='38°',forecastTemp2='29°',Grau_1=10,Grau_2=2,Grau_3=6,Nome_1=' ',Nome_2='Nome da',Nome_3='música',Nome_Artista='Artista',Aviso=0,Musica_Pos='1:20',Musica_Tempo='1:20 de 3:45',Musica_Dur='3:45',Data_Sem='Quinta',Hora_Txt='17:42',Data_Dia='24',Data_Mes='dez',Cabeca=1,Bat_Carga=18,Bat_Raio=1,Conta_1=2,Conta_2=4,Conta_3=3,Conta_4=8,Conta_Txt='Foco',Imagem=0,**{f'Traco_{i+1}':int(i<38) for i in range(60)},**{f'Linha_{i+1}':s for i,s in enumerate(['Comprar ração','Ligar para o dentista','às 15h',' ','Live às 20h',' ',' '])},**{f'Apoio_{i+1}':' ' for i in range(7)},**{f'Extenso_{i+1}':' ' for i in range(4)},
+ Data_Txt='Quinta, 24 dez',**{f'Barrinha_{i+1}':EX_TOM*13+v for i,v in enumerate([4,7,10,8,12,9,11,6,8,10,5,7,9,4,6,3])},CPU_Temp='52°',GPU_Temp='47°',**{f'Capa_{i+1}':v for i,v in enumerate(EX_CAPA)},Weather_1_Type=1,currentTemp='26°',city='São Paulo',Weather_2_Type=0,Weather_3_Type=3,Weather_2_Temp_Desc='Sex 25',Weather_3_Temp_Desc='Sáb 26',forecastTemp1='38°',forecastTemp2='29°',Grau_1=10,Grau_2=2,Grau_3=6,Nome_1=' ',Nome_2='Nome da',Nome_3='música',Nome_Artista='Artista',Aviso=0,Musica_Pos='1:20',Musica_Tempo='1:20 de 3:45',Musica_Dur='3:45',Data_Sem='Quinta',Hora_Txt='17:42',Data_Dia='24',Data_Mes='dez',Cabeca=1,Bat_Carga=18,Bat_Raio=1,Conta_1=2,Conta_2=4,Conta_3=3,Conta_4=8,Conta_Txt='Foco',Imagem=0,Cal_Titulo='Dezembro 2026',**{f'Hoje_{i+1}':int(i==25) for i in range(42)},**{f'Dia_{i+1}':(lambda n:0 if n<1 or n>31 else n+31*(i%7 in(0,6)))(i-1) for i in range(42)},**{f'Traco_{i+1}':int(i<38) for i in range(60)},**{f'Linha_{i+1}':s for i,s in enumerate(['Comprar ração','Ligar para o dentista','às 15h',' ','Live às 20h',' ',' '])},**{f'Apoio_{i+1}':' ' for i in range(7)},**{f'Extenso_{i+1}':' ' for i in range(4)},
  **{f'Fila_{i+1}_{s}':v for i,l in enumerate([('Próxima','música','Primeiro nome'),('Outra canção','da fila','Segundo nome'),('Curta',' ','Terceiro nome')]) for s,v in zip(('1','2','Artista'),l)})
 tel=[]
-for i in range(10):
+for i in range(11):
     t=usados[d['pageList'][i].pop('_bg')].copy()
     for w in d['pageList'][i]['canvasList'][0]['subCanvasList'][0]['widgetList']:
         p=w.pop('_p')
@@ -340,7 +354,7 @@ for i in range(10):
                 g=m.crop(((k%col)*W,(k//col)*W,(k%col+1)*W,(k//col+1)*W));z=Image.new('RGBA',(W,W),cor+(0,));z.putalpha(g);t.alpha_composite(z,(round(X-W/2),max(0,round(y+A/2-W/2))))
             X+=av
     tel.append(t)
-g=28;fol=Image.new('RGB',(5*480+6*g,2*480+3*g),(226,228,233))
+g=28;fol=Image.new('RGB',(5*480+6*g,3*480+4*g),(226,228,233))
 for i,t in enumerate(tel):
     t.convert('RGB').save(f'{OUT}/tela-{i+1}.png')
     fol.paste(t.convert('RGB').resize((480,480),Image.LANCZOS),(g+(i%5)*(480+g),g+(i//5)*(480+g)))
